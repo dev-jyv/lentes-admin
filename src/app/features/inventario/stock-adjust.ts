@@ -31,7 +31,7 @@ import { t, TPipe } from '../../core/i18n';
         @if (error()) { <p role="alert" class="alert-error sm:col-span-3">{{ error() }}</p> }
         @if (ok()) { <p role="status" class="alert-ok sm:col-span-3">{{ ok() }}</p> }
         <div class="flex flex-wrap gap-2 sm:col-span-3">
-          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'stock.register' | t }}</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ 'stock.register' | t }}</button>
           <button type="button" class="btn btn-secondary" (click)="toggleHistory()">{{ showHistory() ? ('stock.hideHistory' | t) : ('stock.showHistory' | t) }}</button>
           <button type="button" class="btn btn-secondary" (click)="closed.emit()">{{ 'common.close' | t }}</button>
         </div>

@@ -55,7 +55,7 @@ describe('Productos (formulario de armazón)', () => {
 
     const warranty = el.querySelector('#warranty') as HTMLInputElement;
     expect(warranty.disabled).toBe(true);
-    const boxes = el.querySelectorAll<HTMLInputElement>('fieldset input[type=checkbox]');
+    const boxes = el.querySelectorAll<HTMLInputElement>('#includes input[type=checkbox]');
     expect(boxes.length).toBe(7);
     boxes[3].click(); // garantía, en el orden del catálogo
     await fixture.whenStable();
