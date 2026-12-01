@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { of, Subject } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import { DefaultService } from '../../api/generated/default/default.service';
 import { ProductCategory } from '../../api/generated/model';
 import type { AdminProduct, Catalogs } from '../../api/generated/model';
@@ -19,7 +19,7 @@ const lux = {
   },
 } as unknown as AdminProduct;
 
-async function setup(catalogs: Catalogs, products: AdminProduct[] = []) {
+async function setup(catalogs: Catalogs, products: AdminProduct[] = [], api: Record<string, unknown> = {}) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -29,6 +29,7 @@ async function setup(catalogs: Catalogs, products: AdminProduct[] = []) {
           listBrands: () => of({ items: [] }),
           adminListProducts: () => of({ items: products, next_cursor: null }),
           adminListCatalogs: () => of(catalogs),
+          ...api,
         },
       },
     ],
@@ -88,5 +89,24 @@ describe('Productos (formulario de armazón)', () => {
     expect((el.querySelector('#shape') as HTMLSelectElement).value).toBe('cat_eye');
     // La tabla muestra la etiqueta del catálogo aunque el valor esté oculto.
     expect(el.querySelector('tbody')?.textContent).toContain('Ojo de gato');
+  });
+
+  it('un segundo envío mientras se guarda no repite la petición', async () => {
+    const pending = new Subject<AdminProduct>();
+    const adminUpdateProduct = vi.fn(() => pending);
+    const { fixture, el } = await setup(testCatalogs(), [lux], { adminUpdateProduct });
+    const edit = [...el.querySelectorAll<HTMLButtonElement>('button.link')].find((b) => b.textContent?.includes('Editar'))!;
+    edit.click();
+    await fixture.whenStable();
+
+    // Doble clic: los dos submit llegan antes de que el render deshabilite el botón.
+    const form = el.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(adminUpdateProduct).toHaveBeenCalledTimes(1);
+
+    pending.next(lux);
+    pending.complete();
+    await fixture.whenStable();
   });
 });
