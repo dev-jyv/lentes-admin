@@ -104,6 +104,7 @@ export default class Imagenes implements OnInit {
   }
 
   protected async shift(index: number, dir: -1 | 1) {
+    if (this.busy()) return;
     const ids = move(this.images().map((i) => i.id), index, dir);
     this.busy.set(true);
     try {
@@ -116,6 +117,7 @@ export default class Imagenes implements OnInit {
   }
 
   protected async remove(img: ProductImageAdmin) {
+    if (this.busy()) return;
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.adminDeleteProductImage(this.productId(), img.id));

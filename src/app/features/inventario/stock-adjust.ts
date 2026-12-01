@@ -101,6 +101,7 @@ export class StockAdjust {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     this.ok.set(null);
     const invalid = validateAdjustment(this.delta(), this.reason(), this.note(), this.stock());
     if (invalid) return this.error.set(invalid);

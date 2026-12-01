@@ -183,6 +183,7 @@ export default class LensTreatments implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const body = treatmentInput(this.state());
     if (typeof body === 'string') return this.error.set(body);

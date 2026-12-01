@@ -133,6 +133,7 @@ export default class Recetas implements OnInit {
 
   protected async savePd(event: Event, r: AdminPrescription) {
     event.preventDefault();
+    if (this.busy()) return;
     const value = Number(this.pd());
     if (!this.pd() || Number.isNaN(value)) return this.error.set(t('recetas.pdMissing'));
     this.busy.set(true);

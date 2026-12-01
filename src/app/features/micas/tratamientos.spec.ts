@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { AdminLensTreatment, LensTreatmentInput } from '../../api/generated/model';
@@ -101,6 +101,28 @@ describe('Tratamientos', () => {
     await submit();
     expect(update).toHaveBeenCalledWith('ar', expect.objectContaining({ active: false, vision_types: ['none'], price_cents: 50000 }));
     expect(el.querySelector('tbody')?.textContent).toContain('Inactivo');
+  });
+
+  it('un segundo envío mientras se guarda no repite la petición', async () => {
+    const pending = new Subject<AdminLensTreatment>();
+    const create = vi.fn(() => pending);
+    const { fixture, el, button, type, check } = await setup([], { adminCreateLensTreatment: create });
+    button('Nuevo tratamiento')!.click();
+    await fixture.whenStable();
+    type('tname', 'Luz azul');
+    type('tprice', '349.90');
+    check('Visión sencilla');
+    await fixture.whenStable();
+
+    // Doble clic: los dos submit llegan antes de que el render deshabilite el botón.
+    const form = el.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(create).toHaveBeenCalledTimes(1);
+
+    pending.next(treatment('luz-azul', 'Luz azul'));
+    pending.complete();
+    await fixture.whenStable();
   });
 
   it('muestra el 409 de slug repetido', async () => {

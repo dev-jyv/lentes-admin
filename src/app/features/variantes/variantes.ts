@@ -316,6 +316,7 @@ export default class Variantes implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const s = this.state();
     const body: VariantInput = {

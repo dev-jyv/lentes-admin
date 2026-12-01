@@ -185,6 +185,7 @@ export default class Pedido implements OnInit {
   }
 
   protected async apply(status: OrderStatus) {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     try {
