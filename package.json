@@ -9,7 +9,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "api:sync": "cp ../lentes-api/api/openapi.yaml openapi/openapi.yaml && orval",
-    "api:gen": "orval"
+    "api:gen": "orval",
+    "test:e2e": "playwright test"
   },
   "private": true,
   "packageManager": "pnpm@11.1.3",
@@ -28,6 +29,7 @@
     "@angular/build": "^22.1.8",
     "@angular/cli": "^22.1.8",
     "@angular/compiler-cli": "^22.1.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4.1.12",
     "jsdom": "^28.0.0",
     "orval": "^8.45.0",

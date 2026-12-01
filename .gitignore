@@ -49,3 +49,11 @@ Thumbs.db
 
 # Binario de impeccable por plataforma (17 MB); el launcher lo descarga si falta.
 **/skills/impeccable/scripts/bin/
+
+# Playwright
+.env
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.auth/
+/.playwright-mcp/
