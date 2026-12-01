@@ -4,7 +4,8 @@
 import { test, expect, gotoProductos, type Route } from '../fixtures';
 
 test.describe('Creación', () => {
-  // BUG: durante el envío el botón muestra "Guardando…" deshabilitado con aria-busy — producción (build anterior al plan) no tiene ese estado: el texto "Guardando…" no existe en su bundle.
+  // BUG: con doble clic en "Guardar" se envía un solo POST y aparece una fila nueva — la app muestra 2 filas del producto:
+  // save() (productos.ts) no comprueba busy() al empezar y el botón se deshabilita recién en el siguiente render.
   // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
   test.skip('Doble envío', async ({ page }) => {
     // Seguridad: BASE_URL es producción; el POST de creación NUNCA llega a la API real.

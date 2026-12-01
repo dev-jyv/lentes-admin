@@ -4,9 +4,7 @@
 import { test, expect, gotoProductos } from '../fixtures';
 
 test.describe('Creación', () => {
-  // BUG: tras pulsar "Guardar" el botón debe mostrar "Guardando…" deshabilitado — en producción (build anterior al plan) no aparece ningún botón "Guardando…" aunque el POST se retrase 800 ms.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Crear lente de contacto — camino feliz',async ({ page }) => {
+  test('Crear lente de contacto — camino feliz',async ({ page }) => {
     const name = `E2E-Lente Prueba ${Date.now()}`;
     const slug = name.toLowerCase().replace(/\s+/g, '-');
     const isCreate = (r: { method(): string; url(): string }) =>

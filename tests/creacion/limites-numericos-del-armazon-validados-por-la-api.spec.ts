@@ -50,11 +50,7 @@ function firstViolation(frame: Record<string, unknown>): string | null {
 
 test.describe('Creación', () => {
   for (const c of CASES) {
-    // BUG: con decimales (plan 2.13) el cliente enviaba el POST y la UI mostraba el `detail` 400 de la API — el build de producción
-    // no usa novalidate en el formulario: los input type=number (step=1 por defecto) rechazan decimales con validación nativa y no envían el POST.
-    // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
     test(`Límites numéricos del armazón (validados por la API): ${c.title}`, async ({ page }) => {
-      test.skip(c.title === 'decimales', 'BUG: producción bloquea el submit con decimales (validación nativa); ver comentario previo.');
       // Seguridad: BASE_URL es producción; el POST de creación NUNCA llega a la API real.
       const bodies: { frame: Record<string, unknown> }[] = [];
       let brandId = '';

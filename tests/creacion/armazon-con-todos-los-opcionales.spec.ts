@@ -4,9 +4,7 @@
 import { test, expect, gotoProductos } from '../fixtures';
 
 test.describe('Creación', () => {
-  // BUG: al reabrir el armazón todas las casillas de "Qué incluye" siguen marcadas — en producción "Garantía" persiste pero la primera (includes.case) vuelve desmarcada.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Armazón con todos los opcionales', async ({ page }) => {
+  test('Armazón con todos los opcionales', async ({ page }) => {
     const stamp = Date.now();
     const name = `E2E-Armazón Full ${stamp}`;
     const slug = `e2e-armazon-full-${stamp}`;

@@ -31,9 +31,7 @@ async function openForm(page: Page, onPost: (count: number) => 'abort' | 'bad-re
 }
 
 test.describe('Creación', () => {
-  // BUG: con el Slug vacío aparece "Revisa los campos obligatorios." y el foco va al Slug — producción (build anterior) no tiene `novalidate` en el <form>: la validación nativa del navegador bloquea el submit y save() nunca muestra el aviso.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Validación: falta un obligatorio (Slug borrado)', async ({ page }) => {
+  test('Validación: falta un obligatorio (Slug borrado)', async ({ page }) => {
     const { form, state } = await openForm(page, () => 'abort');
 
     // Variante: Marca + Nombre con Slug borrado.
@@ -52,9 +50,7 @@ test.describe('Creación', () => {
     await form.getByRole('button', { name: 'Cancelar' }).click();
   });
 
-  // BUG: sin Marca aparece "Revisa los campos obligatorios." y el foco va a Marca — producción (build anterior) no tiene `novalidate` en el <form>: la validación nativa del navegador bloquea el submit y save() nunca muestra el aviso.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Validación: falta un obligatorio (sin Marca)', async ({ page }) => {
+  test('Validación: falta un obligatorio (sin Marca)', async ({ page }) => {
     const { form, state } = await openForm(page, () => 'abort');
 
     // Variante: Nombre + Slug sin Marca.

@@ -3,9 +3,7 @@
 import { test, expect, gotoProductos } from '../fixtures';
 
 test.describe('Edición', () => {
-  // BUG: al abrir "Editar" el foco va al encabezado H2 "Editar producto" — en producción el foco no se mueve al H2.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Abrir edición', async ({ page }) => {
+  test('Abrir edición', async ({ page }) => {
     // Salvaguarda (producción): contar y abortar cualquier PUT de edición.
     let puts = 0;
     await page.route('**/v1/admin/products/*', async (route) => {
@@ -21,9 +19,11 @@ test.describe('Edición', () => {
     const filas = page.locator('tbody tr');
     await expect(filas.first()).toBeVisible();
 
-    // Primera fila de prueba "E2E-"; si no hay, la primera fila.
-    const e2e = filas.filter({ hasText: /^\s*E2E-/ });
-    const fila = (await e2e.count()) > 0 ? e2e.first() : filas.first();
+    // Armazón de prueba con todos los opcionales (lo crea "Armazón con todos los opcionales"): las
+    // aserciones de abajo esperan medidas y garantía, que un lente de contacto no tiene.
+    const e2e = filas.filter({ hasText: /^\s*E2E-Armazón Full/ });
+    test.skip((await e2e.count()) === 0, 'No hay un armazón de prueba "E2E-Armazón Full".');
+    const fila = e2e.first();
     const textoFila = (await fila.innerText()).replace(/\s+/g, ' ');
 
     // 1. En una fila pulsar "Editar".
@@ -33,7 +33,6 @@ test.describe('Edición', () => {
     await expect(form).toBeVisible();
 
     // Esperado: H2 "Editar producto" enfocado.
-    // Nota: en vivo (prod) el foco queda en el botón "Editar" y no en el H2; se deja la aserción del plan.
     const h2 = form.getByRole('heading', { level: 2, name: 'Editar producto' });
     await expect(h2).toBeVisible();
     await expect(h2).toBeFocused();
