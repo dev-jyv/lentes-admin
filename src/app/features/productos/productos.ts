@@ -380,6 +380,8 @@ export default class Productos implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    // Doble clic: el segundo submit llega antes de que el render deshabilite el botón.
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const body = productBody(this.state());
     if (typeof body === 'string') return this.error.set(body);
