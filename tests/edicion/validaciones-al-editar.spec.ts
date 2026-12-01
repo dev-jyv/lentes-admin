@@ -31,9 +31,7 @@ async function abrirEdicion(page: Page, categoria?: string) {
 }
 
 test.describe('Edición', () => {
-  // BUG: al guardar con obligatorios vacíos aparece "Revisa los campos obligatorios." y el foco va a Marca — producción (build anterior) no tiene `novalidate` en el <form>: la validación nativa del navegador bloquea el submit y save() nunca muestra el aviso.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Validaciones al editar', async ({ page }) => {
+  test('Validaciones al editar', async ({ page }) => {
     const estado = await bloquearPuts(page);
     const form = await abrirEdicion(page);
     test.skip(!form, 'No existe ninguna fila E2E- en producción.');

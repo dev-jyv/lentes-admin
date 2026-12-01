@@ -3,9 +3,7 @@
 import { test, expect, gotoProductos } from '../fixtures';
 
 test.describe('Creación', () => {
-  // BUG: tras editar el Slug a mano, cambiar el Nombre no debe sobrescribirlo — en producción el Slug se regenera ("otro-nombre" en vez de "mi-slug-manual").
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Slug editado a mano deja de autogenerarse', async ({ page }) => {
+  test('Slug editado a mano deja de autogenerarse', async ({ page }) => {
     await gotoProductos(page);
     await page.getByRole('button', { name: 'Nuevo producto' }).click();
 

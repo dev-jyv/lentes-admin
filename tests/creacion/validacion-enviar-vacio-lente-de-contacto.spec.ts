@@ -3,9 +3,7 @@
 import { test, expect, gotoProductos } from '../fixtures';
 
 test.describe('Creación', () => {
-  // BUG: al enviar vacío aparece "Revisa los campos obligatorios." y el foco va a Marca — producción (build anterior) no tiene `novalidate` en el <form>: la validación nativa del navegador bloquea el submit y save() nunca muestra el aviso.
-  // Detectado por /test-healer el 2026-12-01. Quitar test.skip cuando se corrija.
-  test.skip('Validación: enviar vacío (lente de contacto)', async ({ page }) => {
+  test('Validación: enviar vacío (lente de contacto)', async ({ page }) => {
     // Seguridad (BASE_URL es producción): bloquear cualquier POST de creación.
     let posts = 0;
     await page.route('**/v1/admin/products', async (route) => {
