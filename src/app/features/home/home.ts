@@ -411,6 +411,7 @@ export default class HomeContent implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const body = bannerBody(this.state(), this.imageKey());
     if (typeof body === 'string') return this.error.set(body);
@@ -502,6 +503,7 @@ export default class HomeContent implements OnInit {
   }
 
   protected async saveFeatured() {
+    if (this.busy()) return;
     this.busy.set(true);
     this.featuredError.set(null);
     this.featuredOk.set(null);

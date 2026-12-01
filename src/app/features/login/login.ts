@@ -130,6 +130,7 @@ export default class Login {
 
   protected async submit(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (this.model().invalid()) return;
     this.busy.set(true);
     this.failed.set(false);

@@ -205,6 +205,7 @@ export default class Catalogos implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const kind = this.kind();
     const code = this.editingCode();

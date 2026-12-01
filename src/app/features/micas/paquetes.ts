@@ -171,6 +171,7 @@ export default class LensPackages implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return this.error.set(t(this.state().badge.length > MAX_BADGE ? 'common.checkLength' : 'common.checkRequired'));
     const s = this.state();
     const body: LensPackageInput = {

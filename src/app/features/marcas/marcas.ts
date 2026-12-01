@@ -77,6 +77,7 @@ export default class Marcas implements OnInit {
 
   protected async create(event: Event) {
     event.preventDefault();
+    if (this.busy()) return;
     if (!revealErrors(this.model)) return;
     this.busy.set(true);
     this.error.set(null);
