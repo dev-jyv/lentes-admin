@@ -434,7 +434,15 @@
     "warrantyHint": "Marca «Garantía» para capturar los meses.",
     "unknown": "Sin dato",
     "yes": "Sí",
-    "no": "No"
+    "no": "No",
+    "sections": {
+      "general": "Datos generales",
+      "features": "Características",
+      "measures": "Medidas",
+      "specs": "Especificaciones",
+      "publish": "Descripción y publicación"
+    },
+    "slugHint": "Así se verá en la dirección de la tienda. Se llena solo a partir del nombre."
   },
   "variantes": {
     "edit": "Editar variante",
@@ -470,7 +478,6 @@
     "saveFailed": "No se pudo guardar (¿SKU o combinación repetida?).",
     "fileTooLarge": "El archivo pesa más de 5 MB.",
     "importFailed": "El archivo no es válido. No se aplicó ningún cambio.",
-    "useAdjust": "(usa “Ajustar”)",
     "activeForSale": "Activa (a la venta)",
     "csvHelp": "Se actualiza por SKU. Todo o nada: si una fila falla, no se aplica nada. Máx. 5 MB y 5,000 filas. Columnas: product_slug, sku, sphere, cylinder, axis, addition, dominance, base_curve, diameter, color, price_cents, compare_at_cents, stock, on_demand, active. Con on_demand=true, stock debe ser 0.",
     "importing": "Importando…",
@@ -478,7 +485,14 @@
     "rowError": "Fila {{row}}: {{message}}",
     "active": "Activa",
     "inactive": "Inactiva",
-    "importDone": "Listo: {{created}} creadas, {{updated}} actualizadas."
+    "importDone": "Listo: {{created}} creadas, {{updated}} actualizadas.",
+    "sections": {
+      "rx": "Graduación",
+      "variant": "Variante",
+      "sale": "Precio y existencia"
+    },
+    "listPriceHint": "Opcional. Se muestra tachado junto al precio.",
+    "useAdjustHint": "Para cambiar la existencia usa «Ajustar existencia» en la tabla; así queda registro."
   },
   "homeAdmin": {
     "editBanner": "Editar banner",
@@ -637,5 +651,15 @@
     "empty": "Aún no hay tratamientos.",
     "loadFailed": "No se pudieron cargar los tratamientos.",
     "saveFailed": "No se pudo guardar el tratamiento (¿slug repetido?)."
+  },
+  "forms": {
+    "required": "Este campo es obligatorio.",
+    "min": "Debe ser al menos {{min}}.",
+    "max": "Debe ser como máximo {{max}}.",
+    "minLength": "Mínimo {{min}} caracteres.",
+    "maxLength": "Máximo {{max}} caracteres.",
+    "invalid": "Revisa este campo.",
+    "saving": "Guardando…",
+    "requiredNote": "Los campos con * son obligatorios."
   }
 }
