@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -15,6 +15,9 @@ import { CATEGORY_LABEL, toOptions } from '../../core/frame-labels';
 import { IMAGE_TYPES, ImageType, move, validateImage } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { focusAfterRender } from '../../shared/focus';
 import { PromiseIconView } from '../../shared/promise-icon';
 import { BannerTable } from './banner-table';
 import { MosaicGrid, type MosaicCell } from './mosaic-grid';
@@ -33,7 +36,7 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
 
 @Component({
   selector: 'app-home-content',
-  imports: [FormField, TPipe, BannerTable, MosaicGrid, PromiseIconView],
+  imports: [FormField, FieldFeedback, TPipe, BannerTable, MosaicGrid, PromiseIconView],
   template: `
     <div class="page-head">
       <h1 class="page-title">{{ 'nav.home' | t }}</h1>
@@ -42,9 +45,10 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
 
     @if (editing()) {
       <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="btitle">
-        <h2 #formTitle id="btitle" tabindex="-1" class="mb-1 text-lg outline-none">{{ editingId() ? ('homeAdmin.editBanner' | t) : ('homeAdmin.newBanner' | t) }}</h2>
-        <p class="mb-3 text-sm text-muted-foreground">{{ 'homeAdmin.honesty' | t }}</p>
-        <form class="grid gap-4 sm:grid-cols-2" (submit)="save($event)">
+        <h2 #formTitle id="btitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('homeAdmin.editBanner' | t) : ('homeAdmin.newBanner' | t) }}</h2>
+        <p class="text-sm text-muted-foreground">{{ 'homeAdmin.honesty' | t }}</p>
+        <p class="field-hint mt-1 mb-5">{{ 'forms.requiredNote' | t }}</p>
+        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
           <div>
             <label for="placement" class="field-label">{{ 'homeAdmin.placement' | t }}</label>
             <select id="placement" class="field w-full" [formField]="model.placement">
@@ -68,10 +72,10 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
                 @for (o of slots(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
               </select>
               @if (state().slot && state().slot !== reorderSlot) {
-                <p class="mt-1 text-xs text-muted-foreground">{{ 'homeAdmin.slotPhotoHint' | t }}</p>
+                <p class="field-hint">{{ 'homeAdmin.slotPhotoHint' | t }}</p>
               }
               @if (state().slot === reorderSlot) {
-                <p class="mt-1 text-xs text-muted-foreground">{{ 'homeAdmin.slotReorderHint' | t }}</p>
+                <p class="field-hint">{{ 'homeAdmin.slotReorderHint' | t }}</p>
               }
             </div>
           }
@@ -108,7 +112,7 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
                 <option value="">{{ 'common.choose' | t }}</option>
                 @for (o of arts; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
               </select>
-              <p id="art-hint" class="mt-1 text-xs text-muted-foreground">{{ 'homeAdmin.artHint' | t }}</p>
+              <p id="art-hint" class="field-hint">{{ 'homeAdmin.artHint' | t }}</p>
             </div>
           }
           @if (fields().title) {
@@ -154,10 +158,10 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
             <label for="ends" class="field-label">{{ 'homeAdmin.ends' | t }}</label>
             <input id="ends" type="datetime-local" class="field w-full" [formField]="model.ends_at" />
           </div>
-          <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'common.active' | t }}</label>
+          <label class="check sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'common.active' | t }}</label>
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy() || uploading()">{{ 'common.save' | t }}</button>
+          <div class="form-actions sm:col-span-2">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() || uploading()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
             <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -233,7 +237,7 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
           <li class="px-4 py-6 text-center text-muted-foreground">{{ 'homeAdmin.noFeatured' | t }}</li>
         }
       </ol>
-      <form class="mb-3 flex items-end gap-2" (submit)="search($event)">
+      <form class="mb-3 flex items-end gap-2" novalidate (submit)="search($event)">
         <div class="grow">
           <label for="fq" class="field-label">{{ 'homeAdmin.searchProduct' | t }}</label>
           <input id="fq" class="field w-full" [value]="query()" (input)="query.set($any($event.target).value)" />
@@ -354,12 +358,9 @@ export default class HomeContent implements OnInit {
   /** Abre el formulario y lleva el foco a su título (las secciones de abajo también lo abren). */
   private open() {
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
-    afterNextRender(() => {
-      const el = this.formTitle()?.nativeElement;
-      el?.focus();
-      el?.scrollIntoView?.({ block: 'start' });
-    }, { injector: this.injector });
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected startCreate(placement: BannerPlacement = BannerPlacement.promo_bar, extra: Partial<BannerForm> = {}) {
@@ -410,6 +411,7 @@ export default class HomeContent implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const body = bannerBody(this.state(), this.imageKey());
     if (typeof body === 'string') return this.error.set(body);
     this.busy.set(true);

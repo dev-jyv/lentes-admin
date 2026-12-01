@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { form, FormField, maxLength, min, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -11,6 +11,9 @@ import { centsToPesos, formatMxn, pesosToCents } from '../../core/money';
 import { problemMessage } from '../../core/problem';
 import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { focusAfterRender } from '../../shared/focus';
 
 interface PackageForm {
   name: string;
@@ -29,7 +32,7 @@ const empty = (): PackageForm => ({
 /** Pestaña "Necesidades visuales" de Micas: los paquetes de micas (`vision_type`, precio, etiqueta). */
 @Component({
   selector: 'app-lens-packages',
-  imports: [FormField, TPipe],
+  imports: [FormField, FieldFeedback, TPipe],
   template: `
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg">{{ 'micas.tabs.packages' | t }}</h2>
@@ -38,22 +41,23 @@ const empty = (): PackageForm => ({
 
     @if (editing()) {
       <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="ptitle">
-        <h3 id="ptitle" class="mb-3 text-lg">{{ editingId() ? ('micas.edit' | t) : ('micas.new' | t) }}</h3>
-        <form class="grid gap-4 sm:grid-cols-2" (submit)="save($event)">
+        <h3 #formTitle id="ptitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('micas.edit' | t) : ('micas.new' | t) }}</h3>
+        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
+        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
           <div>
             <label for="pname" class="field-label">{{ 'common.name' | t }}</label>
             <input id="pname" class="field w-full" [formField]="model.name" (input)="autoSlug()" />
           </div>
           <div>
             <label for="pslug" class="field-label">{{ 'common.slug' | t }}</label>
-            <input id="pslug" class="field w-full" [formField]="model.slug" />
+            <input id="pslug" class="field optic w-full" autocomplete="off" spellcheck="false" [formField]="model.slug" (input)="slugTouched = true" />
           </div>
           <div>
             <label for="vision" class="field-label">{{ 'micas.visionType' | t }}</label>
             <select id="vision" class="field w-full" [formField]="model.vision_type">
               @for (o of visions; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
             </select>
-            <p class="mt-1 text-xs text-muted-foreground">{{ 'micas.visionHint' | t }}</p>
+            <p class="field-hint">{{ 'micas.visionHint' | t }}</p>
           </div>
           <div>
             <label for="price" class="field-label">{{ 'micas.pricePesos' | t }}</label>
@@ -62,16 +66,16 @@ const empty = (): PackageForm => ({
           <div class="sm:col-span-2">
             <label for="pbadge" class="field-label">{{ 'micas.badge' | t }}</label>
             <input id="pbadge" class="field w-full" aria-describedby="pbadge-hint" [formField]="model.badge" />
-            <p id="pbadge-hint" class="mt-1 text-xs text-muted-foreground">{{ 'micas.badgeHint' | t }}</p>
+            <p id="pbadge-hint" class="field-hint">{{ 'micas.badgeHint' | t }}</p>
           </div>
           <div class="sm:col-span-2">
             <label for="desc" class="field-label">{{ 'common.description' | t }}</label>
             <textarea id="desc" rows="2" class="field w-full" [formField]="model.description"></textarea>
           </div>
-          <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'micas.activeForSale' | t }}</label>
+          <label class="check sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'micas.activeForSale' | t }}</label>
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+          <div class="form-actions sm:col-span-2">
+            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
             <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -108,6 +112,8 @@ const empty = (): PackageForm => ({
 })
 export default class LensPackages implements OnInit {
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
+  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly packages = signal<AdminLensPackage[]>([]);
   protected readonly editing = signal(false);
   protected readonly editingId = signal<string | null>(null);
@@ -117,7 +123,7 @@ export default class LensPackages implements OnInit {
   protected readonly visions = toOptions(VISION_LABEL);
   protected readonly visionLabel = VISION_LABEL;
   protected money = formatMxn;
-  private slugTouched = false;
+  protected slugTouched = false;
 
   private readonly state = signal<PackageForm>(empty());
   protected readonly model = form(this.state, (f) => {
@@ -141,7 +147,9 @@ export default class LensPackages implements OnInit {
     this.editingId.set(null);
     this.state.set(empty());
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected startEdit(p: AdminLensPackage) {
@@ -152,7 +160,9 @@ export default class LensPackages implements OnInit {
       price_pesos: centsToPesos(p.price_cents), active: p.active,
     });
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected autoSlug() {
@@ -161,7 +171,7 @@ export default class LensPackages implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
-    if (this.model().invalid()) return this.error.set(t(this.state().badge.length > MAX_BADGE ? 'common.checkLength' : 'common.checkRequired'));
+    if (!revealErrors(this.model)) return this.error.set(t(this.state().badge.length > MAX_BADGE ? 'common.checkLength' : 'common.checkRequired'));
     const s = this.state();
     const body: LensPackageInput = {
       name: s.name.trim(), slug: s.slug.trim(), description: s.description.trim() || null, vision_type: s.vision_type,

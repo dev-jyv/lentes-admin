@@ -6,10 +6,12 @@ import type { Brand } from '../../api/generated/model';
 import { problemMessage } from '../../core/problem';
 import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
 
 @Component({
   selector: 'app-marcas',
-  imports: [FormField, TPipe],
+  imports: [FormField, FieldFeedback, TPipe],
   template: `
     <h1 class="page-head page-title">{{ 'nav.marcas' | t }}</h1>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -30,17 +32,17 @@ import { t, TPipe } from '../../core/i18n';
       </div>
       <section class="panel space-y-4 p-5 lg:sticky lg:top-8 max-lg:order-first" aria-labelledby="new-brand">
         <h2 id="new-brand" class="text-lg">{{ 'marcas.new' | t }}</h2>
-        <form class="space-y-4" (submit)="create($event)">
+        <form class="space-y-4" novalidate (submit)="create($event)">
           <div>
             <label for="name" class="field-label">{{ 'common.name' | t }}</label>
-            <input id="name" class="field w-full" [formField]="model.name" (input)="autoSlug()" />
+            <input id="name" class="field w-full" autocomplete="off" [formField]="model.name" (input)="autoSlug()" />
           </div>
           <div>
             <label for="slug" class="field-label">{{ 'marcas.slugUrl' | t }}</label>
-            <input id="slug" class="field w-full" [formField]="model.slug" />
+            <input id="slug" class="field optic w-full" autocomplete="off" spellcheck="false" [formField]="model.slug" (input)="slugTouched = true" />
           </div>
           @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
-          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'marcas.create' | t }}</button>
+          <button type="submit" class="btn btn-primary w-full" [disabled]="busy()" [attr.aria-busy]="busy()">{{ 'marcas.create' | t }}</button>
         </form>
       </section>
     </div>
@@ -52,7 +54,7 @@ export default class Marcas implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  private slugTouched = false;
+  protected slugTouched = false;
 
   private readonly state = signal({ name: '', slug: '' });
   protected readonly model = form(this.state, (f) => {
@@ -75,13 +77,16 @@ export default class Marcas implements OnInit {
 
   protected async create(event: Event) {
     event.preventDefault();
-    if (this.model().invalid()) return;
+    if (!revealErrors(this.model)) return;
     this.busy.set(true);
     this.error.set(null);
     try {
       const brand = await firstValueFrom(this.api.adminCreateBrand(this.state()));
       this.brands.update((list) => [...list, brand].sort((a, b) => a.name.localeCompare(b.name)));
       this.state.set({ name: '', slug: '' });
+      this.slugTouched = false;
+      // Listo para la siguiente marca sin errores de "obligatorio" en los campos vacíos.
+      this.model().reset();
     } catch (e) {
       this.error.set(problemMessage(e, t('marcas.createFailed')));
     } finally {

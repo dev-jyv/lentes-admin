@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { form, FormField, maxLength, readonly, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -11,6 +11,9 @@ import {
 import { move } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { focusAfterRender } from '../../shared/focus';
 
 const KIND_LABEL: Record<CatalogKind, string> = t('catalogos.kinds', { returnObjects: true });
 
@@ -21,7 +24,7 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
 
 @Component({
   selector: 'app-catalogos',
-  imports: [FormField, TPipe],
+  imports: [FormField, FieldFeedback, TPipe],
   template: `
     <div class="page-head mb-2 lg:mb-3">
       <h1 class="page-title">{{ 'nav.catalogos' | t }}</h1>
@@ -39,8 +42,9 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
 
     @if (editing()) {
       <section class="panel-raised mb-6 max-w-3xl p-5" aria-labelledby="vtitle">
-        <h2 id="vtitle" class="mb-3 text-lg">{{ editingCode() ? ('catalogos.edit' | t) : ('catalogos.new' | t) }} · {{ kindLabel() }}</h2>
-        <form class="grid gap-4 sm:grid-cols-2" (submit)="save($event)">
+        <h2 #formTitle id="vtitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingCode() ? ('catalogos.edit' | t) : ('catalogos.new' | t) }} · {{ kindLabel() }}</h2>
+        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
+        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
           <div>
             <label for="vlabel" class="field-label">{{ 'catalogos.label' | t }}</label>
             <input id="vlabel" class="field w-full" [formField]="model.label" (input)="autoCode()" />
@@ -48,7 +52,7 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
           <div>
             <label for="vcode" class="field-label">{{ 'catalogos.code' | t }}</label>
             <input id="vcode" class="field optic w-full" aria-describedby="vcode-hint" [formField]="model.code" (input)="codeTouched = true" />
-            <p id="vcode-hint" class="mt-1 text-xs text-muted-foreground">{{ editingCode() ? ('catalogos.codeLocked' | t) : ('catalogos.codeHint' | t) }}</p>
+            <p id="vcode-hint" class="field-hint">{{ editingCode() ? ('catalogos.codeLocked' | t) : ('catalogos.codeHint' | t) }}</p>
           </div>
           @if (isColor()) {
             <div class="sm:col-span-2">
@@ -61,12 +65,12 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
                   {{ 'catalogos.pickColor' | t }}
                 </label>
               </div>
-              <p id="vswatch-hint" class="mt-1 text-xs text-muted-foreground">{{ 'catalogos.swatchHint' | t }}</p>
+              <p id="vswatch-hint" class="field-hint">{{ 'catalogos.swatchHint' | t }}</p>
             </div>
           }
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+          <div class="form-actions sm:col-span-2">
+            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
             <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -127,6 +131,8 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
 })
 export default class Catalogos implements OnInit {
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
+  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   private readonly store = inject(CatalogStore);
 
   protected readonly kinds = CATALOG_KINDS.map((value) => ({ value, label: KIND_LABEL[value] }));
@@ -173,7 +179,9 @@ export default class Catalogos implements OnInit {
     this.codeTouched = false;
     this.state.set(empty());
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected startEdit(v: CatalogValue) {
@@ -181,7 +189,9 @@ export default class Catalogos implements OnInit {
     this.codeTouched = true;
     this.state.set({ label: v.label, code: v.code, swatch: v.swatch ?? '' });
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected autoCode() {
@@ -195,6 +205,7 @@ export default class Catalogos implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const kind = this.kind();
     const code = this.editingCode();
     const s = this.state();

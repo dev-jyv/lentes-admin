@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, Injector, input, OnInit, signal, viewChild } from '@angular/core';
 import { disabled, form, FormField, min, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -9,6 +9,9 @@ import { centsToPesos, formatMxn, pesosToCents } from '../../core/money';
 import { importErrors, problemMessage } from '../../core/problem';
 import { StockAdjust } from '../inventario/stock-adjust';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { focusAfterRender } from '../../shared/focus';
 
 interface VariantForm {
   sku: string;
@@ -39,7 +42,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : String(n));
 
 @Component({
   selector: 'app-variantes',
-  imports: [FormField, RouterLink, StockAdjust, TPipe],
+  imports: [FormField, FieldFeedback, RouterLink, StockAdjust, TPipe],
   template: `
     <a routerLink="/productos" class="back-link">{{ 'imagenes.back' | t }}</a>
     <div class="page-head mt-3">
@@ -49,77 +52,90 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : String(n));
 
     @if (editing()) {
       <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="vtitle">
-        <h2 id="vtitle" class="mb-3 text-lg">{{ editingId() ? ('variantes.edit' | t) : ('variantes.new' | t) }}</h2>
-        <form class="grid gap-4 sm:grid-cols-3" (submit)="save($event)">
-          <div class="sm:col-span-3">
-            <label for="sku" class="field-label">{{ 'common.sku' | t }}</label>
-            <input id="sku" class="field w-full" [formField]="model.sku" />
-          </div>
-          @if (isFrame()) {
-            <div>
-              <label for="fcolor" class="field-label">{{ 'variantes.color' | t }}</label>
-              <select id="fcolor" class="field w-full" [formField]="model.color">
-                <option value="">{{ 'common.choose' | t }}</option>
-                @for (o of frameColors(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-              </select>
+        <h2 #formTitle id="vtitle" tabindex="-1" class="mb-3 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('variantes.edit' | t) : ('variantes.new' | t) }}</h2>
+        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
+        <form class="space-y-6" novalidate (submit)="save($event)">
+          <fieldset class="form-section grid-cols-2 sm:grid-cols-4">
+            <legend>{{ (isFrame() ? 'variantes.sections.variant' : 'variantes.sections.rx') | t }}</legend>
+            <div class="col-span-2 sm:col-span-4">
+              <label for="sku" class="field-label">{{ 'common.sku' | t }}</label>
+              <input id="sku" class="field optic w-full" autocomplete="off" spellcheck="false" [formField]="model.sku" />
             </div>
-          } @else {
-          <div>
-            <label for="sphere" class="field-label">{{ 'variantes.sphere' | t }}</label>
-            <input id="sphere" type="number" step="0.25" class="field w-full" [formField]="model.sphere" />
-          </div>
-          <div>
-            <label for="cyl" class="field-label">{{ 'variantes.cylinder' | t }}</label>
-            <input id="cyl" type="number" step="0.25" class="field w-full" [formField]="model.cylinder" />
-          </div>
-          <div>
-            <label for="axis" class="field-label">{{ 'variantes.axis' | t }}</label>
-            <input id="axis" type="number" class="field w-full" [formField]="model.axis" />
-          </div>
-          <div>
-            <label for="add" class="field-label">{{ 'variantes.addition' | t }}</label>
-            <input id="add" class="field w-full" [formField]="model.addition" />
-          </div>
-          <div>
-            <label for="dom" class="field-label">{{ 'variantes.dominance' | t }}</label>
-            <select id="dom" class="field w-full" [formField]="model.dominance">
-              <option value="">{{ 'variantes.noDominance' | t }}</option>
-              <option value="D">D</option>
-              <option value="N">N</option>
-            </select>
-          </div>
-          <div>
-            <label for="bc" class="field-label">{{ 'variantes.baseCurve' | t }}</label>
-            <input id="bc" type="number" step="0.1" class="field w-full" [formField]="model.base_curve" />
-          </div>
-          <div>
-            <label for="dia" class="field-label">{{ 'variantes.diameter' | t }}</label>
-            <input id="dia" type="number" step="0.1" class="field w-full" [formField]="model.diameter" />
-          </div>
-          <div>
-            <label for="color" class="field-label">{{ 'variantes.cosmeticColor' | t }}</label>
-            <input id="color" class="field w-full" [formField]="model.color" />
-          </div>
-          }
-          <div>
-            <label for="price" class="field-label">{{ 'micas.pricePesos' | t }}</label>
-            <input id="price" type="number" step="0.01" class="field w-full" [formField]="model.price_pesos" />
-          </div>
-          <div>
-            <label for="cmp" class="field-label">{{ 'variantes.listPrice' | t }}</label>
-            <input id="cmp" type="number" step="0.01" class="field w-full" [formField]="model.compare_at_pesos" />
-          </div>
-          <div>
-            <label for="stock" class="field-label">{{ 'inventario.stock' | t }} @if (editingId()) { <span class="text-xs text-muted-foreground">{{ 'variantes.useAdjust' | t }}</span> }</label>
-            <input id="stock" type="number" class="field w-full" [formField]="model.stock" />
-          </div>
-          @if (!isFrame()) {
-            <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" [formField]="model.on_demand" /> {{ 'variantes.onDemandHelp' | t }}</label>
-          }
-          <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" [formField]="model.active" /> {{ 'variantes.activeForSale' | t }}</label>
-          @if (error()) { <p role="alert" class="alert-error sm:col-span-3">{{ error() }}</p> }
-          <div class="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-3">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+            @if (isFrame()) {
+              <div class="col-span-2">
+                <label for="fcolor" class="field-label">{{ 'variantes.color' | t }}</label>
+                <select id="fcolor" class="field w-full" [formField]="model.color">
+                  <option value="">{{ 'common.choose' | t }}</option>
+                  @for (o of frameColors(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                </select>
+              </div>
+            } @else {
+              <div>
+                <label for="sphere" class="field-label">{{ 'variantes.sphere' | t }}</label>
+                <input id="sphere" type="number" inputmode="decimal" step="0.25" class="field optic w-full" [formField]="model.sphere" />
+              </div>
+              <div>
+                <label for="cyl" class="field-label">{{ 'variantes.cylinder' | t }}</label>
+                <input id="cyl" type="number" inputmode="decimal" step="0.25" class="field optic w-full" [formField]="model.cylinder" />
+              </div>
+              <div>
+                <label for="axis" class="field-label">{{ 'variantes.axis' | t }}</label>
+                <input id="axis" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.axis" />
+              </div>
+              <div>
+                <label for="add" class="field-label">{{ 'variantes.addition' | t }}</label>
+                <input id="add" class="field optic w-full" autocomplete="off" [formField]="model.addition" />
+              </div>
+              <div>
+                <label for="bc" class="field-label">{{ 'variantes.baseCurve' | t }}</label>
+                <input id="bc" type="number" inputmode="decimal" step="0.1" class="field optic w-full" [formField]="model.base_curve" />
+              </div>
+              <div>
+                <label for="dia" class="field-label">{{ 'variantes.diameter' | t }}</label>
+                <input id="dia" type="number" inputmode="decimal" step="0.1" class="field optic w-full" [formField]="model.diameter" />
+              </div>
+              <div>
+                <label for="dom" class="field-label">{{ 'variantes.dominance' | t }}</label>
+                <select id="dom" class="field w-full" [formField]="model.dominance">
+                  <option value="">{{ 'variantes.noDominance' | t }}</option>
+                  <option value="D">D</option>
+                  <option value="N">N</option>
+                </select>
+              </div>
+              <div>
+                <label for="color" class="field-label">{{ 'variantes.cosmeticColor' | t }}</label>
+                <input id="color" class="field w-full" [formField]="model.color" />
+              </div>
+            }
+          </fieldset>
+
+          <fieldset class="form-section sm:grid-cols-3">
+            <legend>{{ 'variantes.sections.sale' | t }}</legend>
+            <div>
+              <label for="price" class="field-label">{{ 'micas.pricePesos' | t }}</label>
+              <input id="price" type="number" inputmode="decimal" step="0.01" class="field w-full tabular-nums" [formField]="model.price_pesos" />
+            </div>
+            <div>
+              <label for="cmp" class="field-label">{{ 'variantes.listPrice' | t }}</label>
+              <input id="cmp" type="number" inputmode="decimal" step="0.01" class="field w-full tabular-nums" aria-describedby="cmp-hint" [formField]="model.compare_at_pesos" />
+              <p id="cmp-hint" class="field-hint">{{ 'variantes.listPriceHint' | t }}</p>
+            </div>
+            <div>
+              <label for="stock" class="field-label">{{ 'inventario.stock' | t }}</label>
+              <input id="stock" type="number" inputmode="numeric" class="field w-full tabular-nums" [attr.aria-describedby]="editingId() ? 'stock-hint' : null" [formField]="model.stock" />
+              @if (editingId()) { <p id="stock-hint" class="field-hint">{{ 'variantes.useAdjustHint' | t }}</p> }
+            </div>
+            <div class="flex flex-col sm:col-span-3">
+              @if (!isFrame()) {
+                <label class="check"><input type="checkbox" [formField]="model.on_demand" /> {{ 'variantes.onDemandHelp' | t }}</label>
+              }
+              <label class="check"><input type="checkbox" [formField]="model.active" /> {{ 'variantes.activeForSale' | t }}</label>
+            </div>
+          </fieldset>
+
+          @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
             <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -218,6 +234,8 @@ export default class Variantes implements OnInit {
   protected colorLabel = (c: string | null | undefined) => this.catalogs.label('frame_color', c);
   protected swatchOf = (c: string | null | undefined) => this.catalogs.swatch('frame_color', c);
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
+  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly variants = signal<AdminVariant[]>([]);
   protected readonly maxRows = MAX_ROWS;
   protected readonly filter = signal('');
@@ -275,7 +293,9 @@ export default class Variantes implements OnInit {
     this.originalColor.set(null);
     this.state.set(empty());
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected startEdit(v: AdminVariant) {
@@ -289,12 +309,14 @@ export default class Variantes implements OnInit {
       stock: v.stock, on_demand: v.on_demand, active: v.active,
     });
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected async save(event: Event) {
     event.preventDefault();
-    if (this.model().invalid()) return this.error.set(t('common.checkRequired'));
+    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const s = this.state();
     const body: VariantInput = {
       product_id: this.productId(), sku: s.sku.trim(),

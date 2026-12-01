@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
 import { form, FormField, maxLength, min, required } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -13,6 +13,9 @@ import { formatMxn } from '../../core/money';
 import { problemMessage } from '../../core/problem';
 import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
+import { revealErrors } from '../../core/form-errors';
+import { FieldFeedback } from '../../shared/field-feedback';
+import { focusAfterRender } from '../../shared/focus';
 
 /**
  * Pestaña "Tratamientos" de Micas (SPEC 17): alta, edición, orden y desactivación.
@@ -20,7 +23,7 @@ import { t, TPipe } from '../../core/i18n';
  */
 @Component({
   selector: 'app-lens-treatments',
-  imports: [FormField, TPipe],
+  imports: [FormField, FieldFeedback, TPipe],
   template: `
     <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-lg">{{ 'micas.tabs.treatments' | t }}</h2>
@@ -30,15 +33,16 @@ import { t, TPipe } from '../../core/i18n';
 
     @if (editing()) {
       <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="ttitle">
-        <h3 id="ttitle" class="mb-3 text-lg">{{ editingId() ? ('tratamientos.edit' | t) : ('tratamientos.new' | t) }}</h3>
-        <form class="grid gap-4 sm:grid-cols-2" (submit)="save($event)">
+        <h3 #formTitle id="ttitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('tratamientos.edit' | t) : ('tratamientos.new' | t) }}</h3>
+        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
+        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
           <div>
             <label for="tname" class="field-label">{{ 'tratamientos.name' | t }}</label>
             <input id="tname" class="field w-full" [formField]="model.name" (input)="autoSlug()" />
           </div>
           <div>
             <label for="tslug" class="field-label">{{ 'common.slug' | t }}</label>
-            <input id="tslug" class="field w-full" [formField]="model.slug" (input)="slugTouched = true" />
+            <input id="tslug" class="field optic w-full" autocomplete="off" spellcheck="false" [formField]="model.slug" (input)="slugTouched = true" />
           </div>
           <div>
             <label for="ticon" class="field-label">{{ 'tratamientos.icon' | t }}</label>
@@ -62,18 +66,18 @@ import { t, TPipe } from '../../core/i18n';
             <legend class="field-label">{{ 'tratamientos.visionTypes' | t }}</legend>
             <div class="flex flex-wrap gap-x-5 gap-y-2">
               @for (v of visions; track v) {
-                <label class="flex items-center gap-2 text-sm">
+                <label class="check">
                   <input type="checkbox" [value]="v" [checked]="state().vision_types.includes(v)" (change)="setVision(v, $event)" />
                   {{ visionLabel[v] }}
                 </label>
               }
             </div>
-            <p id="tvision-hint" class="mt-1 text-xs text-muted-foreground">{{ 'tratamientos.visionTypesHint' | t }}</p>
+            <p id="tvision-hint" class="field-hint">{{ 'tratamientos.visionTypesHint' | t }}</p>
           </fieldset>
-          <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'micas.activeForSale' | t }}</label>
+          <label class="check sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'micas.activeForSale' | t }}</label>
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+          <div class="form-actions sm:col-span-2">
+            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
             <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
@@ -110,6 +114,8 @@ import { t, TPipe } from '../../core/i18n';
 })
 export default class LensTreatments implements OnInit {
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
+  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly treatments = signal<AdminLensTreatment[]>([]);
   protected readonly editing = signal(false);
   protected readonly editingId = signal<string | null>(null);
@@ -151,7 +157,9 @@ export default class LensTreatments implements OnInit {
     this.editingId.set(null);
     this.state.set(emptyTreatmentForm());
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected startEdit(tr: AdminLensTreatment) {
@@ -159,7 +167,9 @@ export default class LensTreatments implements OnInit {
     this.editingId.set(tr.id);
     this.state.set(treatmentFormFrom(tr));
     this.error.set(null);
+    this.model().reset();
     this.editing.set(true);
+    focusAfterRender(this.injector, this.formTitle);
   }
 
   protected autoSlug() {
@@ -173,6 +183,7 @@ export default class LensTreatments implements OnInit {
 
   protected async save(event: Event) {
     event.preventDefault();
+    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
     const body = treatmentInput(this.state());
     if (typeof body === 'string') return this.error.set(body);
     this.busy.set(true);
