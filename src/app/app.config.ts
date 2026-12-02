@@ -1,13 +1,31 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, DOCUMENT, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { routes } from './app.routes';
 import { apiInterceptor } from './core/api.interceptor';
+import { claimChunkReload, isChunkLoadError } from './core/chunk-reload';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // Chunk del build anterior que ya no existe (deploy con el panel abierto): recarga una vez hacia
+      // la URL de destino para traer el index.html nuevo.
+      withNavigationErrorHandler((e) => {
+        if (!isChunkLoadError(e.error)) return;
+        const win = inject(DOCUMENT).defaultView;
+        if (!win) return;
+        let storage: Storage | undefined;
+        try {
+          storage = win.sessionStorage;
+        } catch {
+          storage = undefined;
+        }
+        if (claimChunkReload(storage, Date.now())) win.location.assign(e.url);
+      }),
+    ),
     provideHttpClient(withInterceptors([apiInterceptor])),
   ],
 };
