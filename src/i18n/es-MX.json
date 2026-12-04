@@ -84,7 +84,6 @@
     "zero": "El ajuste no puede ser 0.",
     "negative": "La existencia no puede quedar negativa (hay {{stock}}).",
     "noteRequired": "Explica el motivo en la nota.",
-    "adjustLabel": "Ajustar existencia de {{sku}}",
     "adjustTitle": "Ajustar existencia · {{sku}}",
     "current": "(hay {{stock}})",
     "quantity": "Cantidad (+ suma, − resta)",

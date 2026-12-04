@@ -55,7 +55,7 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
           </dl>
         </section>
 
-        <aside class="space-y-4">
+        <div class="space-y-4">
           @if (o.refund_required) {
             <p role="alert" class="alert-error">
               <strong>{{ 'pedido.refundTitle' | t }}</strong> {{ 'pedido.refundBody' | t }}
@@ -136,7 +136,7 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
               @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
             </section>
           }
-        </aside>
+        </div>
       </div>
     }
   `,
