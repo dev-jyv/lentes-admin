@@ -4,7 +4,13 @@
     "wordmark": "pupila"
   },
   "meta": {
-    "title": "{{brand}} · Admin"
+    "title": "{{brand}} · Admin",
+    "page": "{{page}} · {{brand}} Admin",
+    "titles": {
+      "pedido": "Detalle del pedido",
+      "variantes": "Variantes del producto",
+      "imagenes": "Imágenes del producto"
+    }
   },
   "labels": {
     "category": {
@@ -112,6 +118,7 @@
     "forbidden": "No tienes permisos de administrador."
   },
   "shell": {
+    "skipToContent": "Saltar al contenido",
     "closeMenu": "Cerrar menú",
     "openMenu": "Abrir menú",
     "homeLabel": "Pupila admin, inicio",

@@ -15,7 +15,7 @@ import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
 import { revealErrors } from '../../core/form-errors';
 import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 
 /**
  * Pestaña "Tratamientos" de Micas (SPEC 17): alta, edición, orden y desactivación.
@@ -78,7 +78,7 @@ import { focusAfterRender } from '../../shared/focus';
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
           <div class="form-actions sm:col-span-2">
             <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
       </section>
@@ -115,6 +115,7 @@ import { focusAfterRender } from '../../shared/focus';
 export default class LensTreatments implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly treatments = signal<AdminLensTreatment[]>([]);
   protected readonly editing = signal(false);
@@ -158,6 +159,7 @@ export default class LensTreatments implements OnInit {
     this.state.set(emptyTreatmentForm());
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -168,6 +170,7 @@ export default class LensTreatments implements OnInit {
     this.state.set(treatmentFormFrom(tr));
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -179,6 +182,12 @@ export default class LensTreatments implements OnInit {
   protected setVision(v: VisionType, event: Event) {
     const on = (event.target as HTMLInputElement).checked;
     this.state.update((s) => ({ ...s, vision_types: toggleVision(s.vision_types, v, on) }));
+  }
+
+  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
+  protected close() {
+    this.editing.set(false);
+    this.returnFocus.restore();
   }
 
   protected async save(event: Event) {
@@ -193,7 +202,7 @@ export default class LensTreatments implements OnInit {
       const id = this.editingId();
       const saved = await firstValueFrom(id ? this.api.adminUpdateLensTreatment(id, body) : this.api.adminCreateLensTreatment(body));
       this.treatments.update((list) => (id ? list.map((x) => (x.id === id ? saved : x)) : [...list, saved]));
-      this.editing.set(false);
+      this.close();
     } catch (e) {
       this.error.set(problemMessage(e, t('tratamientos.saveFailed')));
     } finally {

@@ -13,7 +13,7 @@ import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { revealErrors } from '../../core/form-errors';
 import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 
 const KIND_LABEL: Record<CatalogKind, string> = t('catalogos.kinds', { returnObjects: true });
 
@@ -71,7 +71,7 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
           <div class="form-actions sm:col-span-2">
             <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
       </section>
@@ -132,6 +132,7 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
 export default class Catalogos implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   private readonly store = inject(CatalogStore);
 
@@ -180,6 +181,7 @@ export default class Catalogos implements OnInit {
     this.state.set(empty());
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -190,6 +192,7 @@ export default class Catalogos implements OnInit {
     this.state.set({ label: v.label, code: v.code, swatch: v.swatch ?? '' });
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -201,6 +204,12 @@ export default class Catalogos implements OnInit {
   protected pickColor(event: Event) {
     const value = (event.target as HTMLInputElement).value;
     this.state.update((s) => ({ ...s, swatch: value }));
+  }
+
+  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
+  protected close() {
+    this.editing.set(false);
+    this.returnFocus.restore();
   }
 
   protected async save(event: Event) {
@@ -220,7 +229,7 @@ export default class Catalogos implements OnInit {
         : this.api.adminCreateCatalogValue(kind, { ...body, label: body.label ?? s.label.trim() });
       const saved = await firstValueFrom(request);
       this.store.upsert(kind, saved);
-      this.editing.set(false);
+      this.close();
     } catch (e) {
       this.error.set(problemMessage(e, t('catalogos.saveFailed')));
     } finally {

@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, Injector, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { ManualStockReason, StockAdjustment, StockReason } from '../../api/generated/model';
@@ -6,6 +6,7 @@ import { formatDateTime } from '../../core/format';
 import { problemMessage } from '../../core/problem';
 import { MANUAL_REASONS, REASON_LABEL, validateAdjustment } from '../../core/stock';
 import { t, TPipe } from '../../core/i18n';
+import { focusAfterRender } from '../../shared/focus';
 
 @Component({
   selector: 'app-stock-adjust',
@@ -66,6 +67,11 @@ export class StockAdjust {
   readonly closed = output<void>();
 
   private readonly api = inject(DefaultService);
+
+  constructor() {
+    // Se abre arriba de la tabla, lejos del botón "Ajustar": el foco va a su título (WCAG 2.4.3).
+    focusAfterRender(inject(Injector), () => document.getElementById('adjust-title-' + this.variantId()));
+  }
   protected readonly delta = signal<number | null>(null);
   protected readonly reason = signal<ManualStockReason>('receipt');
   protected readonly note = signal('');

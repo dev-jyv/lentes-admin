@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -55,6 +55,8 @@ const ICON = {
       </svg>
     </ng-template>
 
+    <!-- Saltar al contenido: primer elemento con Tab; evita recorrer todo el menú (WCAG 2.4.1). -->
+    <a href="#contenido" class="sr-only z-60 rounded-lg bg-card px-4 py-2 font-semibold shadow-lift focus:not-sr-only focus:fixed focus:top-3 focus:left-3" (click)="skipToContent($event)">{{ 'shell.skipToContent' | t }}</a>
     <div class="min-h-screen lg:pl-64">
       <!-- Barra lateral (escritorio): franja marino como la barra promocional y el pie de lentes-web; acento menta en la sección activa. -->
       <aside class="sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-sidebar text-sidebar-foreground lg:flex dark:border-r dark:border-sidebar-border">
@@ -108,7 +110,7 @@ const ICON = {
       </aside>
 
       <!-- Cabecera (teléfono y tableta). -->
-      <header class="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm lg:hidden">
+      <header class="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm lg:hidden" [attr.inert]="moreOpen() ? '' : null">
         <div class="container-page flex h-14 items-center gap-2">
           <a routerLink="/" [attr.aria-label]="'shell.homeLabel' | t" class="flex min-h-11 items-center gap-2 rounded-full">
             <ng-container [ngTemplateOutlet]="logo" />
@@ -121,7 +123,8 @@ const ICON = {
         </div>
       </header>
 
-      <main class="container-page min-w-0 py-6 pb-28 lg:py-10 lg:pb-12"><router-outlet /></main>
+      <!-- Con la hoja "Más" abierta, lo de detrás es inerte: Tab no se escapa a la página (hoja modal). -->
+      <main #main id="contenido" tabindex="-1" class="container-page min-w-0 py-6 pb-28 outline-none lg:py-10 lg:pb-12" [attr.inert]="moreOpen() ? '' : null"><router-outlet /></main>
 
       <!-- Hoja "Más" (teléfono): el resto de secciones y cerrar sesión. -->
       @if (moreOpen()) {
@@ -191,7 +194,7 @@ const ICON = {
               class="flex h-full w-full flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground aria-expanded:text-primary"
               aria-controls="menu-mas"
               [attr.aria-expanded]="moreOpen()"
-              (click)="moreOpen.set(!moreOpen())"
+              (click)="toggleMore()"
             >
               <ng-container [ngTemplateOutlet]="icon" [ngTemplateOutletContext]="{ $implicit: icons.more }" />
               {{ 'nav.more' | t }}
@@ -234,6 +237,8 @@ export default class Shell {
   private readonly attention = inject(AttentionService);
   private readonly router = inject(Router);
   private readonly moreButton = viewChild.required<ElementRef<HTMLButtonElement>>('moreButton');
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+  private readonly injector = inject(Injector);
   protected readonly icons = ICON;
 
   private readonly items: Record<string, NavItem> = {
@@ -282,9 +287,32 @@ export default class Shell {
   protected readonly initial = () => this.auth.email().charAt(0);
 
   constructor() {
-    const sub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => void this.attention.refresh());
+    let lastPath: string | null = null;
+    const sub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
+      void this.attention.refresh();
+      // Al cambiar de sección, el foco va al contenido nuevo (el título de la pestaña ya cambió): el lector
+      // anuncia la vista y Tab sigue desde ahí, no desde el enlace del menú (WCAG 2.4.3). No en la primera carga
+      // ni cuando solo cambian los parámetros (p. ej. el filtro ?estado= de Pedidos, que mantiene el foco en el chip).
+      const path = e.urlAfterRedirects.split(/[?#]/)[0];
+      const changed = lastPath !== null && path !== lastPath;
+      lastPath = path;
+      if (changed) afterNextRender(() => this.main().nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+    });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
     void this.attention.refresh();
+  }
+
+  protected toggleMore() {
+    if (this.moreOpen()) return this.closeMore(true);
+    this.moreOpen.set(true);
+    // Hoja modal: el foco entra al primer enlace (WCAG 2.4.3); Escape o "Más" la cierran y lo devuelven.
+    afterNextRender(() => document.querySelector<HTMLElement>('#menu-mas a')?.focus(), { injector: this.injector });
+  }
+
+  protected skipToContent(event: Event) {
+    // href="#contenido" con <base href="/"> recargaría la raíz: se enfoca a mano.
+    event.preventDefault();
+    this.main().nativeElement.focus();
   }
 
   protected closeMore(returnFocus = false) {

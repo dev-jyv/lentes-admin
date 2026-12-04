@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -10,6 +10,7 @@ import { nextStatuses, orderFolio, requiresTracking, STATUS_LABEL } from '../../
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { OrderStatusBadge } from '../../shared/order-status-badge';
+import { focusAfterRender, pageHeading } from '../../shared/focus';
 
 const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Correos de México'];
 
@@ -115,7 +116,7 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
                 </div>
                 <div class="flex gap-2">
                   <button type="button" class="btn btn-primary" [disabled]="busy() || !carrier().trim() || !tracking().trim()" (click)="apply('shipped')">{{ 'pedido.actions.shipped' | t }}</button>
-                  <button type="button" class="btn btn-secondary" (click)="askTracking.set(false)">{{ 'common.cancel' | t }}</button>
+                  <button type="button" class="btn btn-secondary" (click)="closeInline()">{{ 'common.cancel' | t }}</button>
                 </div>
               } @else if (confirmCancel()) {
                 <p class="text-sm">
@@ -124,7 +125,7 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
                 </p>
                 <div class="flex gap-2">
                   <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="apply('cancelled')">{{ 'pedido.confirmCancel' | t }}</button>
-                  <button type="button" class="btn btn-secondary" (click)="confirmCancel.set(false)">{{ 'common.back' | t }}</button>
+                  <button type="button" class="btn btn-secondary" (click)="closeInline()">{{ 'common.back' | t }}</button>
                 </div>
               } @else {
                 <div class="flex flex-wrap gap-2">
@@ -145,6 +146,7 @@ export default class Pedido implements OnInit {
   /** :id de la ruta (withComponentInputBinding). */
   readonly id = input.required<string>();
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
   protected readonly order = signal<AdminOrder | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -177,11 +179,30 @@ export default class Pedido implements OnInit {
     }
   }
 
+  // El bloque de guía o de confirmación reemplaza los botones: el foco va al primer control nuevo y, al cerrar,
+  // a la primera acción disponible (sin esto quedaba en <body>, WCAG 2.4.3).
+  private readonly actionsSection = () => document.querySelector<HTMLElement>('section[aria-labelledby="acc"]');
+  private focusFirstAction() {
+    focusAfterRender(this.injector, () => this.actionsSection()?.querySelector<HTMLElement>('button') ?? pageHeading());
+  }
+
   protected choose(s: OrderStatus) {
     this.error.set(null);
-    if (requiresTracking(s)) return this.askTracking.set(true);
-    if (s === 'cancelled') return this.confirmCancel.set(true);
+    if (requiresTracking(s)) {
+      this.askTracking.set(true);
+      return focusAfterRender(this.injector, () => document.getElementById('carrier'));
+    }
+    if (s === 'cancelled') {
+      this.confirmCancel.set(true);
+      return focusAfterRender(this.injector, () => this.actionsSection()?.querySelector<HTMLElement>('.btn-danger'));
+    }
     return this.apply(s);
+  }
+
+  protected closeInline() {
+    this.askTracking.set(false);
+    this.confirmCancel.set(false);
+    this.focusFirstAction();
   }
 
   protected async apply(status: OrderStatus) {
@@ -193,8 +214,7 @@ export default class Pedido implements OnInit {
         ? { status, tracking_carrier: this.carrier().trim(), tracking_number: this.tracking().trim() }
         : { status };
       this.order.set(await firstValueFrom(this.api.adminUpdateOrder(this.id(), body)));
-      this.askTracking.set(false);
-      this.confirmCancel.set(false);
+      this.closeInline();
     } catch (e) {
       this.error.set(problemMessage(e, t('pedido.updateFailed')));
     } finally {

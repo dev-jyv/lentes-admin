@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, Injector, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -6,6 +6,7 @@ import type { LowStockItem } from '../../api/generated/model';
 import { problemMessage } from '../../core/problem';
 import { StockAdjust } from './stock-adjust';
 import { t, TPipe } from '../../core/i18n';
+import { ReturnFocus } from '../../shared/focus';
 
 @Component({
   selector: 'app-inventario',
@@ -25,7 +26,7 @@ import { t, TPipe } from '../../core/i18n';
     <!-- El ajuste se abre arriba de la lista para no perderlo de vista en listas largas. -->
     @if (selected(); as v) {
       <div class="mb-6 max-w-3xl">
-        <app-stock-adjust [variantId]="v.variant_id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted($event)" (closed)="selected.set(null)" />
+        <app-stock-adjust [variantId]="v.variant_id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted($event)" (closed)="closeAdjust()" />
       </div>
     }
     <div class="panel overflow-x-auto">
@@ -51,7 +52,7 @@ import { t, TPipe } from '../../core/i18n';
                 <span class="pill font-semibold tabular-nums" [class]="v.available <= 0 ? 'bg-destructive/10 text-destructive' : 'bg-sun-soft'">{{ v.available }}</span>
               </td>
               <td class="actions">
-                <button type="button" class="link" (click)="selected.set(v)">{{ 'inventario.adjust' | t }}</button>
+                <button type="button" class="link" (click)="openAdjust(v)">{{ 'inventario.adjust' | t }}</button>
                 <a class="link" [routerLink]="['/productos', v.product_id, 'variantes']">{{ 'inventario.variants' | t }}</a>
               </td>
             </tr>
@@ -67,6 +68,18 @@ export default class Inventario implements OnInit {
   protected readonly threshold = signal(5);
   protected readonly error = signal<string | null>(null);
   protected readonly selected = signal<LowStockItem | null>(null);
+  private readonly returnFocus = new ReturnFocus(inject(Injector));
+
+  protected openAdjust(v: LowStockItem) {
+    this.returnFocus.remember();
+    this.selected.set(v);
+  }
+
+  /** Cierra el ajuste y devuelve el foco al "Ajustar" de la fila. */
+  protected closeAdjust() {
+    this.selected.set(null);
+    this.returnFocus.restore();
+  }
 
   ngOnInit() {
     return this.load();
