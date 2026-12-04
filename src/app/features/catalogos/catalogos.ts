@@ -34,9 +34,9 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
     </div>
     <p class="mb-5 max-w-3xl text-sm text-muted-foreground">{{ 'catalogos.hint' | t }}</p>
 
-    <div role="tablist" [attr.aria-label]="'catalogos.listLabel' | t" class="mb-5 flex flex-wrap gap-2">
+    <div role="group" [attr.aria-label]="'catalogos.listLabel' | t" class="mb-5 flex flex-wrap gap-2">
       @for (k of kinds; track k.value) {
-        <button type="button" role="tab" class="chip" [attr.aria-selected]="kind() === k.value" (click)="select(k.value)">{{ k.label }}</button>
+        <button type="button" class="chip" [attr.aria-pressed]="kind() === k.value" (click)="select(k.value)">{{ k.label }}</button>
       }
     </div>
 

@@ -17,7 +17,7 @@ async function setup(catalogs: Catalogs, api: Record<string, unknown> = {}) {
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const tab = async (label: string) => {
-    [...el.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((b) => b.textContent?.trim() === label)!.click();
+    [...el.querySelectorAll<HTMLButtonElement>('.chip[aria-pressed]')].find((b) => b.textContent?.trim() === label)!.click();
     await fixture.whenStable();
   };
   const button = (text: string) => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
@@ -35,7 +35,7 @@ describe('Catálogos', () => {
 
   it('lista los 9 catálogos', async () => {
     const { el } = await setup(testCatalogs());
-    expect(el.querySelectorAll('[role=tab]').length).toBe(9);
+    expect(el.querySelectorAll('.chip[aria-pressed]').length).toBe(9);
   });
 
   it('no permite crear en tipo de lente ni en reemplazo', async () => {

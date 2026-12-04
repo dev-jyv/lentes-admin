@@ -13,6 +13,7 @@
   --color-card: var(--card);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -105,6 +106,8 @@
   --popover-foreground: var(--ink);
   --primary: var(--blue);
   --primary-foreground: #ffffff;
+  /* Hover sólido: blanco sobre #0058c2 = 6.6:1 (con transparencia quedaba en 4.3:1). */
+  --primary-hover: #0058c2;
   --secondary: var(--blue-soft);
   --secondary-foreground: var(--ink);
   --muted: #eef2f8;
@@ -114,7 +117,8 @@
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --border: var(--line);
-  --input: #d5dce8;
+  /* Borde de campos y chips: ≥3:1 contra la tarjeta y el lienzo (WCAG 1.4.11). */
+  --input: #7d889c;
   --ring: var(--blue);
   --chart-1: var(--blue);
   --chart-2: var(--sun);
@@ -156,8 +160,9 @@
   --lift-strong: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 32px -8px rgb(0 0 0 / 0.5);
 
   --primary-foreground: #07111f;
+  --primary-hover: #3d8ef5;
   --muted: #10233d;
-  --input: #253854;
+  --input: #5b7092;
   --destructive: #f2877e;
   --destructive-foreground: #07111f;
 }
@@ -182,7 +187,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans antialiased;
@@ -213,7 +218,8 @@
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    @apply ring-3 ring-ring/50 outline-none;
+    /* Anillo sólido: el de 50 % no llegaba a 3:1 (WCAG 1.4.11 / 2.4.7). */
+    @apply ring-2 ring-ring outline-none;
   }
   input:focus-visible,
   select:focus-visible,
@@ -260,8 +266,9 @@
   .eyebrow {
     @apply text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase;
   }
+  /* relative: contiene los .sr-only absolutos de las tablas (sin él desbordaban la página, WCAG 1.4.10). */
   .panel {
-    @apply rounded-2xl bg-card shadow-lift;
+    @apply relative rounded-2xl bg-card shadow-lift;
   }
   /* Formulario de alta o edición abierto: se eleva sobre la página. */
   .panel-raised {
@@ -326,7 +333,7 @@
     @apply size-4 animate-spin rounded-full border-2 border-current border-r-transparent;
   }
   .btn-primary {
-    @apply bg-primary text-primary-foreground shadow-[0_1px_2px_rgb(10_37_64/0.12)] hover:bg-primary/88;
+    @apply bg-primary text-primary-foreground shadow-[0_1px_2px_rgb(10_37_64/0.12)] hover:bg-primary-hover;
   }
   .btn-secondary {
     @apply border border-input bg-card hover:border-muted-foreground/40 hover:bg-accent;

@@ -43,12 +43,12 @@ async function setup(items: AdminLensTreatment[], api: Record<string, unknown> =
 describe('Micas', () => {
   it('tiene las pestañas Necesidades visuales y Tratamientos', async () => {
     const { fixture, el } = await setup([treatment('ar', 'Antirreflejante')], {}, Micas);
-    const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const tabs = [...el.querySelectorAll<HTMLButtonElement>('.chip[aria-pressed]')];
     expect(tabs.map((b) => b.textContent?.trim())).toEqual(['Necesidades visuales', 'Tratamientos']);
     expect(el.textContent).toContain('Aún no hay paquetes de micas.');
     tabs[1].click();
     await fixture.whenStable();
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelector('tbody')?.textContent).toContain('Antirreflejante');
   });
 });
