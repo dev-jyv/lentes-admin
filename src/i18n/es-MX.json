@@ -342,6 +342,10 @@
     "empty": "No hay recetas en este estado.",
     "loadFailed": "No se pudieron cargar las recetas.",
     "pdMissing": "Captura la distancia pupilar.",
+    "pdRange": "La distancia pupilar debe estar entre {{min}} y {{max}} mm.",
+    "pdSaved": "Se guardó la distancia pupilar de {{email}}.",
+    "results_one": "{{count}} receta",
+    "results_other": "{{count}} recetas",
     "pdFailed": "No se pudo guardar la distancia pupilar.",
     "reviewFailed": "No se pudo guardar la revisión.",
     "tabs": {

@@ -18,7 +18,8 @@ import { focusAfterRender } from '../../shared/focus';
       <form class="grid gap-3 sm:grid-cols-3" (submit)="save($event)">
         <div>
           <label [attr.for]="'delta-' + variantId()" class="field-label">{{ 'stock.quantity' | t }}</label>
-          <input [id]="'delta-' + variantId()" type="number" step="1" class="field w-full" [value]="delta() ?? ''" (input)="setDelta($event)" />
+          <input [id]="'delta-' + variantId()" type="number" step="1" class="field w-full" [value]="delta() ?? ''" (input)="setDelta($event)"
+            [attr.aria-invalid]="invalidField() === 'delta' || null" [attr.aria-describedby]="invalidField() === 'delta' ? errorId() : null" />
         </div>
         <div>
           <label [attr.for]="'reason-' + variantId()" class="field-label">{{ 'stock.reason' | t }}</label>
@@ -28,9 +29,10 @@ import { focusAfterRender } from '../../shared/focus';
         </div>
         <div>
           <label [attr.for]="'note-' + variantId()" class="field-label">{{ 'stock.note' | t }} @if (reason() === 'other') { {{ 'stock.required' | t }} }</label>
-          <input [id]="'note-' + variantId()" class="field w-full" [value]="note()" (input)="note.set(val($event))" />
+          <input [id]="'note-' + variantId()" class="field w-full" [value]="note()" (input)="note.set(val($event))"
+            [attr.aria-invalid]="invalidField() === 'note' || null" [attr.aria-describedby]="invalidField() === 'note' ? errorId() : null" />
         </div>
-        @if (error()) { <p role="alert" class="alert-error sm:col-span-3">{{ error() }}</p> }
+        @if (error()) { <p [id]="errorId()" role="alert" class="alert-error sm:col-span-3">{{ error() }}</p> }
         @if (ok()) { <p role="status" class="alert-ok sm:col-span-3">{{ ok() }}</p> }
         <div class="flex flex-wrap gap-2 sm:col-span-3">
           <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ 'stock.register' | t }}</button>
@@ -41,7 +43,7 @@ import { focusAfterRender } from '../../shared/focus';
       @if (showHistory()) {
         <div class="-mx-5 overflow-x-auto border-t border-border">
         <table class="data-table">
-          <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'stock.change' | t }}</th><th>{{ 'stock.after' | t }}</th><th>{{ 'stock.reason' | t }}</th><th>{{ 'stock.who' | t }}</th></tr></thead>
+          <thead><tr><th scope="col">{{ 'common.date' | t }}</th><th scope="col">{{ 'stock.change' | t }}</th><th scope="col">{{ 'stock.after' | t }}</th><th scope="col">{{ 'stock.reason' | t }}</th><th scope="col">{{ 'stock.who' | t }}</th></tr></thead>
           <tbody>
             @for (a of history(); track a.id) {
               <tr>
@@ -82,6 +84,9 @@ export class StockAdjust {
   protected readonly error = signal<string | null>(null);
   protected readonly ok = signal<string | null>(null);
   protected readonly showHistory = signal(false);
+  /** Campo al que corresponde el error de validación: se marca con aria-invalid y apunta al mensaje (WCAG 3.3.1). */
+  protected readonly invalidField = signal<'delta' | 'note' | null>(null);
+  protected readonly errorId = () => 'adjust-error-' + this.variantId();
   protected readonly history = signal<StockAdjustment[]>([]);
 
   protected readonly reasons = MANUAL_REASONS.map((value) => ({ value, label: REASON_LABEL[value] }));
@@ -113,6 +118,7 @@ export class StockAdjust {
     if (this.busy()) return;
     this.ok.set(null);
     const invalid = validateAdjustment(this.delta(), this.reason(), this.note(), this.stock());
+    this.invalidField.set(invalid ? (invalid === t('stock.noteRequired') ? 'note' : 'delta') : null);
     if (invalid) return this.error.set(invalid);
     this.busy.set(true);
     this.error.set(null);
