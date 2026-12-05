@@ -245,6 +245,8 @@
     "deleteFailed": "No se pudo eliminar la marca."
   },
   "pedidos": {
+    "results_one": "{{count}} pedido",
+    "results_other": "{{count}} pedidos",
     "folio": "Folio",
     "customer": "Cliente",
     "created": "Creado",
@@ -325,7 +327,8 @@
       "both": "Ambos"
     },
     "loadFailed": "No se pudo cargar el pedido.",
-    "updateFailed": "No se pudo cambiar el estado."
+    "updateFailed": "No se pudo cambiar el estado.",
+    "statusChanged": "Estado actualizado: {{status}}."
   },
   "recetas": {
     "doctor": "Dr(a). {{name}}",

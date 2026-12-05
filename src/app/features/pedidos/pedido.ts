@@ -20,6 +20,8 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
   template: `
     <a routerLink="/pedidos" class="back-link">{{ 'pedido.back' | t }}</a>
     @if (loadError()) { <p role="alert" class="alert-error mt-4">{{ loadError() }}</p> }
+    <!-- El cambio de estado se ve en la insignia; aquí se anuncia a lectores de pantalla (WCAG 4.1.3). -->
+    <p role="status" class="sr-only">{{ notice() }}</p>
     @if (order(); as o) {
       <div class="mt-2 mb-1 flex flex-wrap items-center gap-3">
         <h1 class="page-title">{{ 'pedido.title' | t: { folio: folio(o.number) } }}</h1>
@@ -107,12 +109,12 @@ const CARRIERS = ['Estafeta', 'DHL', 'FedEx', 'Paquetexpress', 'Redpack', 'Corre
               @if (askTracking()) {
                 <div>
                   <label for="carrier" class="field-label">{{ 'pedido.carrier' | t }}</label>
-                  <input id="carrier" list="carriers" class="field w-full" [value]="carrier()" (input)="carrier.set(val($event))" />
+                  <input id="carrier" list="carriers" required class="field w-full" [value]="carrier()" (input)="carrier.set(val($event))" />
                   <datalist id="carriers">@for (c of carriers; track c) { <option [value]="c"></option> }</datalist>
                 </div>
                 <div>
                   <label for="tracking" class="field-label">{{ 'pedido.trackingNumber' | t }}</label>
-                  <input id="tracking" class="field w-full" [value]="tracking()" (input)="tracking.set(val($event))" />
+                  <input id="tracking" required class="field w-full" [value]="tracking()" (input)="tracking.set(val($event))" />
                 </div>
                 <div class="flex gap-2">
                   <button type="button" class="btn btn-primary" [disabled]="busy() || !carrier().trim() || !tracking().trim()" (click)="apply('shipped')">{{ 'pedido.actions.shipped' | t }}</button>
@@ -151,6 +153,7 @@ export default class Pedido implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  protected readonly notice = signal('');
   protected readonly askTracking = signal(false);
   protected readonly confirmCancel = signal(false);
   protected readonly carrier = signal('');
@@ -209,11 +212,13 @@ export default class Pedido implements OnInit {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
+    this.notice.set('');
     try {
       const body = requiresTracking(status)
         ? { status, tracking_carrier: this.carrier().trim(), tracking_number: this.tracking().trim() }
         : { status };
       this.order.set(await firstValueFrom(this.api.adminUpdateOrder(this.id(), body)));
+      this.notice.set(t('pedido.statusChanged', { status: STATUS_LABEL[status] }));
       this.closeInline();
     } catch (e) {
       this.error.set(problemMessage(e, t('pedido.updateFailed')));
