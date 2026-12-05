@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -15,7 +16,7 @@ const treatment = (id: string, name: string, extra: Partial<AdminLensTreatment> 
 
 async function setup(items: AdminLensTreatment[], api: Record<string, unknown> = {}, component: Type<unknown> = LensTreatments) {
   TestBed.configureTestingModule({
-    providers: [{
+    providers: [provideRouter([]), {
       provide: DefaultService,
       useValue: { adminListLensTreatments: () => of({ items }), adminListLensPackages: () => of({ items: [] }), ...api },
     }],

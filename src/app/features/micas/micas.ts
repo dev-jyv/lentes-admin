@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, input, linkedSignal } from '@angular/core';
 import { t, TPipe } from '../../core/i18n';
 import LensPackages from './paquetes';
 import LensTreatments from './tratamientos';
@@ -24,5 +24,7 @@ export default class Micas {
     { value: 'packages', label: t('micas.tabs.packages') },
     { value: 'treatments', label: t('micas.tabs.treatments') },
   ];
-  protected readonly tab = signal<Tab>('packages');
+  /** `?tab=paquetes|tratamientos`: la pestaña a la que vuelve un formulario al guardar o cancelar. */
+  readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
+  protected readonly tab = linkedSignal<Tab>(() => (this.tabParam() === 'tratamientos' ? 'treatments' : 'packages'));
 }
