@@ -5,3 +5,9 @@ allowBuilds:
   esbuild: false
   lmdb: false
   msgpackr-extract: false
+
+# Parches de seguridad en dependencias transitivas de desarrollo (pnpm audit). Quitar cuando
+# @angular/build y orval traigan estas versiones por su cuenta.
+overrides:
+  "vite@>=8.3.0 <8.3.3": "~8.3.3"
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1"
