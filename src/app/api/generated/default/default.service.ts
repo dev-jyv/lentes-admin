@@ -2248,7 +2248,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los banners, vigentes o no
+ * @summary Todos los banners, vigentes o no (nunca los eliminados)
  */
  adminListHomeBanners<TData = AdminListHomeBanners200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListHomeBanners<TData = AdminListHomeBanners200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2317,6 +2317,7 @@ export class DefaultService {
     );
   }
 /**
+ * `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o repetido responde 400.
  * @summary Fija el orden completo de una ubicación
  */
  adminReorderHomeBanners<TData = AdminReorderHomeBanners200>(adminReorderHomeBannersBody: AdminReorderHomeBannersBody, options?: HttpClientBodyOptions): Observable<TData>;
@@ -2390,6 +2391,80 @@ export class DefaultService {
     );
   }
 /**
+ * @summary Un banner (404 si no existe o está eliminado)
+ */
+ adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetHomeBanner<TData = AdminHomeBanner>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/home/banners/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/home/banners/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/home/banners/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
+ * @summary Activa o desactiva un banner sin tocar sus demás datos
+ */
+ adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetHomeBannerActive<TData = AdminHomeBanner>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/home/banners/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/home/banners/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/home/banners/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
  * @summary Reemplaza los datos de un banner
  */
  adminUpdateHomeBanner<TData = AdminHomeBanner>(id: string,
@@ -2430,7 +2505,8 @@ export class DefaultService {
     );
   }
 /**
- * @summary Borra un banner; el archivo en R2 se conserva
+ * El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
+ * @summary Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)
  */
  adminDeleteHomeBanner<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
  adminDeleteHomeBanner<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -3484,6 +3560,8 @@ export type AdminListHomeBannersClientResult = NonNullable<AdminListHomeBanners2
 export type AdminCreateHomeBannerClientResult = NonNullable<AdminHomeBanner>
 export type AdminReorderHomeBannersClientResult = NonNullable<AdminReorderHomeBanners200>
 export type AdminCreateBannerImageUploadUrlClientResult = NonNullable<ImageUpload>
+export type AdminGetHomeBannerClientResult = NonNullable<AdminHomeBanner>
+export type AdminSetHomeBannerActiveClientResult = NonNullable<AdminHomeBanner>
 export type AdminUpdateHomeBannerClientResult = NonNullable<AdminHomeBanner>
 export type AdminDeleteHomeBannerClientResult = NonNullable<void>
 export type AdminListHomeFeaturedClientResult = NonNullable<AdminListHomeFeatured200>

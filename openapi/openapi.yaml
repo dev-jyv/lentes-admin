@@ -1319,7 +1319,7 @@ paths:
   /v1/admin/home/banners:
     get:
       operationId: adminListHomeBanners
-      summary: Todos los banners, vigentes o no
+      summary: Todos los banners, vigentes o no (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       responses:
@@ -1358,6 +1358,9 @@ paths:
     put:
       operationId: adminReorderHomeBanners
       summary: Fija el orden completo de una ubicación
+      description: >-
+        `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o
+        repetido responde 400.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1421,6 +1424,42 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    get:
+      operationId: adminGetHomeBanner
+      summary: Un banner (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Banner
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminHomeBanner" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetHomeBannerActive
+      summary: Activa o desactiva un banner sin tocar sus demás datos
+      description: Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Banner actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminHomeBanner" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateHomeBanner
       summary: Reemplaza los datos de un banner
@@ -1445,7 +1484,9 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: adminDeleteHomeBanner
-      summary: Borra un banner; el archivo en R2 se conserva
+      summary: "Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
       security:
         - bearerAuth: [admin]
       responses:
@@ -2178,6 +2219,7 @@ components:
     AdminHomeBanner:
       allOf:
         - $ref: "#/components/schemas/HomeBanner"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [image_key, position, active, starts_at, ends_at]
           properties:
