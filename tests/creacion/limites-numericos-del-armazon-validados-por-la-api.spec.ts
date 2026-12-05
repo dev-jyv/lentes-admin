@@ -1,7 +1,7 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos, type Route } from '../fixtures';
+import { test, expect, expectSaved, gotoNuevoProducto, type Route } from '../fixtures';
 
 // Rangos del contrato (openapi.yaml, schema FrameInput).
 const RANGES = {
@@ -51,7 +51,7 @@ function firstViolation(frame: Record<string, unknown>): string | null {
 test.describe('Creación', () => {
   for (const c of CASES) {
     test(`Límites numéricos del armazón (validados por la API): ${c.title}`, async ({ page }) => {
-      // Seguridad: BASE_URL es producción; el POST de creación NUNCA llega a la API real.
+      // El POST de creación se simula con la validación del contrato: nunca llega a la API.
       const bodies: { frame: Record<string, unknown> }[] = [];
       let brandId = '';
       await page.route('**/v1/admin/products', async (route: Route) => {
@@ -95,10 +95,8 @@ test.describe('Creación', () => {
         });
       });
 
-      await gotoProductos(page);
-      await page.getByRole('button', { name: 'Nuevo producto' }).click();
-      const form = page.getByRole('region', { name: 'Nuevo producto' });
-      await expect(form).toBeVisible();
+      await gotoNuevoProducto(page);
+      const form = page.locator('form');
       await form.getByRole('combobox', { name: 'Categoría' }).selectOption('Armazón');
       await expect(form.getByRole('combobox', { name: 'Forma' })).toBeVisible();
 
@@ -124,14 +122,13 @@ test.describe('Creación', () => {
       }
 
       if (c.valid) {
-        // Esperado: en el límite se guarda y el formulario se cierra.
-        await expect(form).toBeHidden();
-        await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+        // Esperado: en el límite se guarda y vuelve a la lista con el aviso.
+        await expectSaved(page, name);
       } else {
-        // Esperado: la API responde 400 y la UI muestra su `detail`; el formulario sigue abierto.
+        // Esperado: la API responde 400 y la UI muestra su `detail`; el formulario sigue en su página.
         const expected = firstViolation(bodies[0].frame)!;
         await expect(form.getByRole('alert')).toContainText(`frame.${expected}`);
-        await expect(form).toBeVisible();
+        await expect(page).toHaveURL(/\/productos\/nuevo$/);
         await expect(form.getByRole('spinbutton', { name: LABELS.lens_width_mm, exact: true })).toHaveValue(String(c.values.lens_width_mm));
       }
     });

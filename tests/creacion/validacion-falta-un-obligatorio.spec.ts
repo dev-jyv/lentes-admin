@@ -1,10 +1,10 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos, type Page } from '../fixtures';
+import { test, expect, gotoNuevoProducto, type Page } from '../fixtures';
 
 const REQUIRED = 'Este campo es obligatorio.';
 
-// Seguridad (BASE_URL es producción): intercepta todo POST de creación antes de pulsar Guardar.
+// Salvaguarda: intercepta todo POST de creación antes de pulsar Guardar.
 async function openForm(page: Page, onPost: (count: number) => 'abort' | 'bad-request') {
   const state = { posts: 0 };
   await page.route('**/v1/admin/products', async (route) => {
@@ -23,10 +23,8 @@ async function openForm(page: Page, onPost: (count: number) => 'abort' | 'bad-re
     });
   });
 
-  await gotoProductos(page);
-  await page.getByRole('button', { name: 'Nuevo producto' }).click();
-  const form = page.getByRole('region', { name: 'Nuevo producto' });
-  await expect(form).toBeVisible();
+  await gotoNuevoProducto(page);
+  const form = page.locator('form');
   return { form, state };
 }
 
@@ -47,7 +45,8 @@ test.describe('Creación', () => {
     await expect(form.getByRole('textbox', { name: 'Slug (URL)' })).toBeFocused();
     expect(state.posts).toBe(0);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 
   test('Validación: falta un obligatorio (sin Marca)', async ({ page }) => {
@@ -65,7 +64,8 @@ test.describe('Creación', () => {
     await expect(form.getByRole('combobox', { name: 'Marca' })).toBeFocused();
     expect(state.posts).toBe(0);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 
   test('Validación: falta un obligatorio (Nombre solo con espacios)', async ({ page }) => {
@@ -82,8 +82,9 @@ test.describe('Creación', () => {
 
     await expect(form.getByText('El nombre no puede estar vacío (simulado).')).toBeVisible();
     expect(state.posts).toBe(1);
-    await expect(form).toBeVisible();
+    await expect(page).toHaveURL(/\/productos\/nuevo$/);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

@@ -1,11 +1,11 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Cambiar de categoría durante la creación', async ({ page }) => {
-    // Intercepta el POST de creación: captura el body y aborta (no escribe en producción).
+    // Intercepta el POST de creación: captura el body y aborta (no escribe datos).
     const bodies: Record<string, unknown>[] = [];
     await page.route('**/v1/admin/products', async (route) => {
       if (route.request().method() === 'POST') {
@@ -16,10 +16,8 @@ test.describe('Creación', () => {
       }
     });
 
-    await gotoProductos(page);
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form.getByRole('heading', { level: 2, name: 'Nuevo producto' })).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
 
     // 1. Llenar Nombre y Marca.
     await form.getByRole('textbox', { name: 'Nombre' }).fill('E2E-Cambio categoria');
@@ -29,7 +27,7 @@ test.describe('Creación', () => {
     const categoria = form.getByRole('combobox', { name: 'Categoría' });
     await categoria.selectOption('Armazón');
 
-    // Armazón: campos de armazón visibles, los de lente ausentes (prod no tiene encabezados de sección).
+    // Armazón: campos de armazón visibles, los de lente ausentes.
     await expect(form.getByLabel('Ancho de lente (mm)')).toBeVisible();
     await expect(form.getByLabel('Forma')).toBeVisible();
     await expect(form.getByLabel('Piezas por caja')).toHaveCount(0);
@@ -75,6 +73,7 @@ test.describe('Creación', () => {
     });
     expect(bodies[1].frame ?? null).toBeNull();
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

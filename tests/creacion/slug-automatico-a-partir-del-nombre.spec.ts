@@ -1,16 +1,13 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Slug automático a partir del nombre', async ({ page }) => {
-    await gotoProductos(page);
-
     // 1. Abrir "Nuevo producto".
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
 
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug (URL)' });
@@ -32,7 +29,7 @@ test.describe('Creación', () => {
     await expect(slug).toHaveValue('');
 
     // Solo lectura: cerrar sin guardar
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });
