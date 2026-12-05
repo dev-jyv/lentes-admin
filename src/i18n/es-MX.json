@@ -670,7 +670,7 @@
     }
   },
   "tratamientos": {
-    "hint": "Los tratamientos no se borran porque los pedidos los citan: desactívalos y dejan de ofrecerse.",
+    "hint": "Desactiva un tratamiento para dejar de ofrecerlo por un tiempo; elimínalo si ya no se va a vender. Los pedidos que ya lo incluyen no cambian.",
     "new": "Nuevo tratamiento",
     "edit": "Editar tratamiento",
     "name": "Nombre (máx. 60)",
@@ -683,7 +683,27 @@
     "visionTypesRequired": "Elige al menos una necesidad visual.",
     "empty": "Aún no hay tratamientos.",
     "loadFailed": "No se pudieron cargar los tratamientos.",
-    "saveFailed": "No se pudo guardar el tratamiento (¿slug repetido?)."
+    "saveFailed": "No se pudo guardar el tratamiento (¿slug repetido?).",
+    "back": "Volver a tratamientos",
+    "notFound": "No se encontró el tratamiento: no existe o ya fue eliminado.",
+    "loadOneFailed": "No se pudo cargar el tratamiento.",
+    "saved": "Se guardó «{{name}}».",
+    "activeLabel": "Activo: {{name}}",
+    "activate": "Activar",
+    "deactivate": "Desactivar",
+    "activateTitle": "¿Activar el tratamiento?",
+    "deactivateTitle": "¿Desactivar el tratamiento?",
+    "activateMessage": "«{{name}}» volverá a ofrecerse al elegir micas en la tienda.",
+    "deactivateMessage": "«{{name}}» dejará de ofrecerse al elegir micas; en los carritos que ya lo llevan quedará como no disponible. Puedes volver a activarlo cuando quieras.",
+    "activated": "Se activó «{{name}}».",
+    "deactivated": "Se desactivó «{{name}}».",
+    "activateFailed": "No se pudo activar el tratamiento.",
+    "deactivateFailed": "No se pudo desactivar el tratamiento.",
+    "deleteLabel": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar el tratamiento?",
+    "deleteMessage": "«{{name}}» dejará de verse en el panel y en la tienda; en los carritos que ya lo llevan quedará como no disponible. Los pedidos que ya lo incluyen no cambian. No se puede deshacer.",
+    "deleted": "Se eliminó «{{name}}».",
+    "deleteFailed": "No se pudo eliminar el tratamiento."
   },
   "forms": {
     "required": "Este campo es obligatorio.",

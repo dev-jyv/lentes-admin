@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, input, linkedSignal } from '@angular/core';
 import { t, TPipe } from '../../core/i18n';
 import LensPackages from './paquetes';
 import LensTreatments from './tratamientos';
@@ -20,9 +20,11 @@ type Tab = 'packages' | 'treatments';
   `,
 })
 export default class Micas {
+  /** `?pestana=tratamientos` abre esa pestaña (p. ej. al volver del formulario de un tratamiento). */
+  readonly pestana = input<string>();
   protected readonly tabs: { value: Tab; label: string }[] = [
     { value: 'packages', label: t('micas.tabs.packages') },
     { value: 'treatments', label: t('micas.tabs.treatments') },
   ];
-  protected readonly tab = signal<Tab>('packages');
+  protected readonly tab = linkedSignal<Tab>(() => (this.pestana() === 'tratamientos' ? 'treatments' : 'packages'));
 }
