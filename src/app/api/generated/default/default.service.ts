@@ -437,6 +437,7 @@ export class DefaultService {
     );
   }
 /**
+ * Las marcas inactivas o eliminadas no salen, y sus productos tampoco están en la tienda (listado, detalle, facetas, destacados ni carrito). Con caché `s-maxage=300`, desactivar una marca puede tardar hasta 5 min en verse.
  * @summary Lista de marcas activas
  */
  listBrands<TData = ListBrands200>(params?: ListBrandsParams, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3493,7 +3494,7 @@ export class DefaultService {
     );
   }
 /**
- * Una marca inactiva deja de ofrecerse en la tienda (listado de marcas y filtros del catálogo) y al elegir marca en el admin; sus productos no cambian y se siguen vendiendo si están activos.
+ * Una marca inactiva desaparece de la tienda con todos sus productos: sale del listado de marcas y de los filtros, y sus productos dejan el catálogo, la búsqueda, el detalle (404), las facetas y los destacados; no se pueden agregar al carrito ni a favoritos, una línea existente queda `purchasable: false` y el checkout responde 409. Tampoco se ofrece al elegir marca en el admin. Los productos no se modifican (conservan su `active`), el admin los sigue viendo y editando, y al reactivar la marca vuelven. Por la caché del catálogo (`s-maxage=300`) el cambio puede tardar hasta 5 min en verse en la tienda.
  * @summary Activa o desactiva una marca sin tocar sus demás datos
  */
  adminSetBrandActive<TData = AdminBrand>(id: string,
