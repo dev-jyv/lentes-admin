@@ -1,10 +1,15 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoProductos, productRow } from '../fixtures';
 
+// Con el formulario en su propia ruta ya no se cambia de producto "con el formulario abierto" sobre la
+// lista. El equivalente es saltar entre rutas de edición sin pasar por la lista: con el historial del
+// navegador (p. ej. el menú del botón Atrás) se va de /productos/B/editar directo a /productos/A/editar.
+// La pantalla debe cargar A y descartar lo que se escribió en B; y de una edición a "Nuevo producto",
+// mostrar el formulario vacío.
 test.describe('Edición', () => {
-  test('Cambiar de producto con el formulario abierto', async ({ page }) => {
-    // Salvaguarda (producción): contar y abortar cualquier PUT/POST de producto.
+  test('Cambiar de producto con el formulario abierto', async ({ page, e2eProducts }) => {
+    // Salvaguarda: contar y abortar cualquier PUT/POST de producto.
     let puts = 0;
     let posts = 0;
     await page.route('**/v1/admin/products/*', async (route) => {
@@ -24,61 +29,87 @@ test.describe('Edición', () => {
       }
     });
 
-    await gotoProductos(page);
-    const filas = page.locator('tbody tr');
-    await expect(filas.first()).toBeVisible();
+    const a = await e2eProducts.create({ label: 'Producto A' });
+    const b = await e2eProducts.create({ label: 'Producto B' });
 
-    // Dos filas distintas: preferir "E2E-"; si solo hay una, B es cualquier otra (solo se lee).
-    const textos = (await filas.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-    const e2e = textos.map((t, i) => (t.startsWith('E2E-') ? i : -1)).filter((i) => i >= 0);
-    const otros = textos.map((_, i) => i).filter((i) => !e2e.includes(i));
-    const indices = [...e2e, ...otros];
-    const filaA = filas.nth(indices[0]);
-    const filaB = filas.nth(indices[1]);
-    const nombreB = textos[indices[1]].split(' · ')[0];
-
-    const form = page.getByRole('region', { name: 'Editar producto' });
+    const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug (URL)' });
 
-    // 1. "Editar" en el producto A y cambiar un campo (vaciar Nombre + Guardar provoca un error).
-    await filaA.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
-    await expect(nombre).toHaveValue(/.+/);
-    const nombreA = await nombre.inputValue();
+    // Historial: lista → edición de A → lista → edición de B.
+    await gotoProductos(page);
+    await productRow(page, a.name).getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(a.name);
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await productRow(page, b.name).getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(b.name);
+
+    // 1. En B, cambiar campos y provocar un error (Nombre vacío).
+    await slug.fill('e2e-slug-temporal-b');
+    await nombre.fill('');
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+
+    // 2. Saltar con el historial directo a la edición de A, sin cancelar.
+    await page.evaluate(() => history.go(-2));
+    await expect(page).toHaveURL(new RegExp(`/productos/${a.id}/editar$`));
+
+    // Esperado: carga A, descarta los cambios de B y limpia el error previo.
+    await expect(nombre).toHaveValue(a.name);
+    await expect(slug).toHaveValue(a.slug);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    // Nada se envió.
+    expect(puts).toBe(0);
+    expect(posts).toBe(0);
+  });
+
+  test('Cambiar de una edición a "Nuevo producto" con el formulario abierto', async ({ page, e2eProducts }) => {
+    // Salvaguarda: contar y abortar cualquier PUT/POST de producto.
+    let writes = 0;
+    await page.route(/\/v1\/admin\/products(\/[^/?]+)?$/, async (route) => {
+      if (['PUT', 'POST'].includes(route.request().method())) {
+        writes++;
+        await route.abort();
+      } else {
+        await route.fallback();
+      }
+    });
+
+    const a = await e2eProducts.create({ label: 'Producto A' });
+    const form = page.locator('form');
+    const nombre = form.getByRole('textbox', { name: 'Nombre' });
+    const slug = form.getByRole('textbox', { name: 'Slug (URL)' });
+
+    // Historial: lista → nuevo → lista → edición de A.
+    await gotoProductos(page);
+    await page.getByRole('link', { name: 'Nuevo producto' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await productRow(page, a.name).getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(a.name);
+
+    // 1. En A, cambiar campos y provocar un error (Nombre vacío).
     await slug.fill('e2e-slug-temporal-a');
     await nombre.fill('');
-    // El plan solo pide "cambiar un campo": el aviso de error es opcional. Producción no
-    // trae `novalidate`, así que la validación nativa puede bloquear el envío sin mostrar alert.
     await form.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
 
-    // 2. "Editar" en el producto B sin cancelar.
-    await filaB.getByRole('button', { name: 'Editar' }).click();
+    // 2. Saltar con el historial directo a "Nuevo producto", sin cancelar.
+    await page.evaluate(() => history.go(-2));
+    await expect(page).toHaveURL(/\/productos\/nuevo$/);
 
-    // Esperado: carga B, descarta los cambios de A y limpia el error previo.
-    await expect(form).toBeVisible();
-    await expect(nombre).toHaveValue(nombreB);
-    await expect(nombre).not.toHaveValue(nombreA);
-    await expect(slug).toHaveValue(/.+/);
-    await expect(slug).not.toHaveValue('e2e-slug-temporal-a');
-    await expect(form.getByRole('alert')).toHaveCount(0);
+    // Esperado: formulario vacío, sin los cambios de A ni su error.
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
+    await expect(nombre).toHaveValue('');
+    await expect(slug).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Marca' })).toHaveValue('');
+    await expect(form.getByRole('combobox', { name: 'Categoría' })).toBeEnabled();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
-    // Pasar de "Editar" a "Nuevo producto" muestra el formulario vacío.
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const nuevo = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(nuevo).toBeVisible();
-    await expect(nuevo.getByRole('heading', { level: 2, name: 'Nuevo producto' })).toBeVisible();
-    await expect(nuevo.getByRole('textbox', { name: 'Nombre' })).toHaveValue('');
-    await expect(nuevo.getByRole('textbox', { name: 'Slug (URL)' })).toHaveValue('');
-    await expect(nuevo.getByRole('combobox', { name: 'Marca' })).toHaveValue('');
-    await expect(nuevo.getByRole('alert')).toHaveCount(0);
-
-    // Cerrar con "Cancelar".
-    await nuevo.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(nuevo).toBeHidden();
-
-    // Nada se envió: a lo sumo el único PUT fue el abortado de A; ningún POST.
-    expect(puts).toBeLessThanOrEqual(1);
-    expect(posts).toBe(0);
+    // Volver con "Cancelar"; nada se envió.
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
+    expect(writes).toBe(0);
   });
 });

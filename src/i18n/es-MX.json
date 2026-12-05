@@ -505,6 +505,7 @@
     },
     "slugHint": "Así se verá en la dirección de la tienda. Se llena solo a partir del nombre.",
     "notFound": "No se encontró el producto: no existe o ya fue eliminado.",
+    "formLoadFailed": "No se pudieron cargar las marcas para el formulario. Recarga la página para intentarlo de nuevo.",
     "saved": "Se guardó «{{name}}».",
     "activeLabel": "Activo: {{name}}",
     "activate": "Activar",

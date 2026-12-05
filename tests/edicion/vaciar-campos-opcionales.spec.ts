@@ -1,108 +1,80 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos, type Page } from '../fixtures';
+import { test, expect, expectSaved, gotoEditarProducto, productRow } from '../fixtures';
 
-const esPut = (r: { url(): string; request(): { method(): string } }) =>
-  /\/v1\/admin\/products\/[^/?]+$/.test(r.url()) && r.request().method() === 'PUT';
-
-async function abrirPrimeraFilaE2E(page: Page, categoria: string) {
-  await gotoProductos(page);
-  const filas = page.locator('tbody tr');
-  await expect(filas.first()).toBeVisible();
-  const filasInfo = await filas.evaluateAll((trs) =>
-    trs.map((tr) => ({
-      texto: (tr.textContent ?? '').trim(),
-      celdas: Array.from(tr.querySelectorAll('td')).map((td) => (td.textContent ?? '').trim()),
-    })),
-  );
-  const indice = filasInfo.findIndex(
-    (f) => f.texto.startsWith('E2E-') && f.celdas[1] === categoria,
-  );
-  return { filas, indice };
-}
+const esPut = (r: { url(): string; method(): string }) =>
+  /\/v1\/admin\/products\/[^/?]+$/.test(r.url()) && r.method() === 'PUT';
 
 test.describe('Edición', () => {
-  test('Vaciar campos opcionales — lente de contacto', async ({ page }) => {
-    const { filas, indice } = await abrirPrimeraFilaE2E(page, 'Lente de contacto');
-    test.skip(indice === -1, 'No hay un producto de prueba E2E- de categoría Lente de contacto');
+  test('Vaciar campos opcionales — lente de contacto', async ({ page, e2eProducts }) => {
+    // Precondición: un lente con los opcionales llenos.
+    const product = await e2eProducts.create({
+      description: 'E2E-Descripción a vaciar',
+      material: 'E2E-Material a vaciar',
+      manufacturer: 'E2E-Fabricante a vaciar',
+      package_note: 'E2E-Nota a vaciar',
+    });
 
-    const fila = filas.nth(indice);
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
-
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug' });
     const descripcion = form.getByRole('textbox', { name: 'Descripción' });
     const material = form.getByRole('textbox', { name: 'Material' });
     const fabricante = form.getByRole('textbox', { name: 'Fabricante' });
     const nota = form.getByRole('textbox', { name: /^Nota de empaque/ });
-    const guardar = form.getByRole('button', { name: 'Guardar' });
-    await expect(nombre).toHaveValue(/^E2E-/);
-
-    // Precondición: llenar los campos y guardar.
-    await descripcion.fill('E2E-Descripción a vaciar');
-    await material.fill('E2E-Material a vaciar');
-    await fabricante.fill('E2E-Fabricante a vaciar');
-    await nota.fill('E2E-Nota a vaciar');
-    const preparacion = page.waitForResponse(esPut);
-    await guardar.click();
-    expect((await preparacion).ok()).toBe(true);
-    await expect(form).toBeHidden();
+    await expect(descripcion).toHaveValue('E2E-Descripción a vaciar');
+    await expect(material).toHaveValue('E2E-Material a vaciar');
+    await expect(fabricante).toHaveValue('E2E-Fabricante a vaciar');
+    await expect(nota).toHaveValue('E2E-Nota a vaciar');
 
     // 1. Vaciar Descripción, Material, Fabricante y Nota de empaque.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
-    const nombreValor = await nombre.inputValue();
-    const slugValor = await slug.inputValue();
     await descripcion.fill('');
     await material.fill('');
     await fabricante.fill('');
     await nota.fill('');
 
     // 2. Guardar.
-    const peticion = page.waitForRequest(
-      (r) => /\/v1\/admin\/products\/[^/?]+$/.test(r.url()) && r.method() === 'PUT',
-    );
-    const respuesta = page.waitForResponse(esPut);
-    await guardar.click();
-    const cuerpo = (await peticion).postDataJSON();
-    expect((await respuesta).ok()).toBe(true);
-    await expect(form).toBeHidden();
+    const peticion = page.waitForRequest(esPut);
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    const request = await peticion;
+    const cuerpo = request.postDataJSON();
+    expect((await request.response())?.ok()).toBe(true);
+    await expectSaved(page, product.name);
 
     // Esperado: los vaciados van como null y los no tocados conservan su valor.
     expect(cuerpo.description).toBeNull();
     expect(cuerpo.material).toBeNull();
     expect(cuerpo.manufacturer).toBeNull();
     expect(cuerpo.package_note).toBeNull();
-    expect(cuerpo.name).toBe(nombreValor);
-    expect(cuerpo.slug).toBe(slugValor);
+    expect(cuerpo.name).toBe(product.name);
+    expect(cuerpo.slug).toBe(product.slug);
     expect(cuerpo.category).toBe('contact_lens');
-    expect(cuerpo.brand_id).toBeTruthy();
+    expect(cuerpo.brand_id).toBe(product.brand.id);
     expect(cuerpo.pieces_per_box).toBeGreaterThanOrEqual(1);
 
     // Reabrir: los campos vaciados aparecen vacíos.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await productRow(page, product.name).getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(product.name);
     await expect(descripcion).toHaveValue('');
     await expect(material).toHaveValue('');
     await expect(fabricante).toHaveValue('');
     await expect(nota).toHaveValue('');
-    await expect(nombre).toHaveValue(nombreValor);
-    await expect(slug).toHaveValue(slugValor);
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await expect(slug).toHaveValue(product.slug);
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 
-  test('Vaciar campos opcionales — armazón', async ({ page }) => {
-    const { filas, indice } = await abrirPrimeraFilaE2E(page, 'Armazón');
-    test.skip(indice === -1, 'No hay un producto de prueba E2E- de categoría Armazón');
+  test('Vaciar campos opcionales — armazón', async ({ page, e2eProducts }) => {
+    // Precondición: un armazón con descripción, alto de mica y peso.
+    const product = await e2eProducts.create({
+      category: 'frame',
+      description: 'E2E-Descripción a vaciar',
+      frame: { lens_height_mm: 40, weight_g: 20 },
+    });
 
-    const fila = filas.nth(indice);
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
-
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug' });
     const descripcion = form.getByRole('textbox', { name: 'Descripción' });
@@ -111,62 +83,49 @@ test.describe('Edición', () => {
     const varilla = form.getByRole('spinbutton', { name: 'Varilla (mm)' });
     const alto = form.getByRole('spinbutton', { name: /^Alto de mica/ });
     const peso = form.getByRole('spinbutton', { name: /^Peso/ });
-    const guardar = form.getByRole('button', { name: 'Guardar' });
-    await expect(nombre).toHaveValue(/^E2E-/);
-
-    // Precondición: llenar los campos y guardar.
-    await descripcion.fill('E2E-Descripción a vaciar');
-    await alto.fill('40');
-    await peso.fill('20');
-    const preparacion = page.waitForResponse(esPut);
-    await guardar.click();
-    expect((await preparacion).ok()).toBe(true);
-    await expect(form).toBeHidden();
-
-    // 1. Vaciar Descripción, Alto de mica y Peso.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
-    const nombreValor = await nombre.inputValue();
-    const slugValor = await slug.inputValue();
+    await expect(descripcion).toHaveValue('E2E-Descripción a vaciar');
+    await expect(alto).toHaveValue('40');
+    await expect(peso).toHaveValue('20');
     const anchoValor = await ancho.inputValue();
     const puenteValor = await puente.inputValue();
     const varillaValor = await varilla.inputValue();
+
+    // 1. Vaciar Descripción, Alto de mica y Peso.
     await descripcion.fill('');
     await alto.fill('');
     await peso.fill('');
 
     // 2. Guardar.
-    const peticion = page.waitForRequest(
-      (r) => /\/v1\/admin\/products\/[^/?]+$/.test(r.url()) && r.method() === 'PUT',
-    );
-    const respuesta = page.waitForResponse(esPut);
-    await guardar.click();
-    const cuerpo = (await peticion).postDataJSON();
-    expect((await respuesta).ok()).toBe(true);
-    await expect(form).toBeHidden();
+    const peticion = page.waitForRequest(esPut);
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    const request = await peticion;
+    const cuerpo = request.postDataJSON();
+    expect((await request.response())?.ok()).toBe(true);
+    await expectSaved(page, product.name);
 
     // Esperado: los vaciados van como null y los no tocados conservan su valor.
     expect(cuerpo.description).toBeNull();
     expect(cuerpo.frame.lens_height_mm).toBeNull();
     expect(cuerpo.frame.weight_g).toBeNull();
-    expect(cuerpo.name).toBe(nombreValor);
-    expect(cuerpo.slug).toBe(slugValor);
+    expect(cuerpo.name).toBe(product.name);
+    expect(cuerpo.slug).toBe(product.slug);
     expect(cuerpo.category).toBe('frame');
-    expect(cuerpo.brand_id).toBeTruthy();
+    expect(cuerpo.brand_id).toBe(product.brand.id);
     expect(String(cuerpo.frame.lens_width_mm)).toBe(anchoValor);
     expect(String(cuerpo.frame.bridge_mm)).toBe(puenteValor);
     expect(String(cuerpo.frame.temple_mm)).toBe(varillaValor);
 
     // Reabrir: los campos vaciados aparecen vacíos.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await productRow(page, product.name).getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(product.name);
     await expect(descripcion).toHaveValue('');
     await expect(alto).toHaveValue('');
     await expect(peso).toHaveValue('');
     await expect(ancho).toHaveValue(anchoValor);
     await expect(puente).toHaveValue(puenteValor);
     await expect(varilla).toHaveValue(varillaValor);
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await expect(slug).toHaveValue(product.slug);
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

@@ -1,13 +1,13 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 const MIN_MESSAGE = 'Las piezas por caja deben ser al menos 1.';
 
 test.describe('Creación', () => {
   for (const value of ['0', '-5']) {
     test(`Validación: piezas por caja < 1 (${value})`, async ({ page }) => {
-      // Seguridad (BASE_URL es producción): intercepta el POST de creación antes de Guardar.
+      // Salvaguarda: intercepta el POST de creación antes de Guardar.
       let posts = 0;
       await page.route('**/v1/admin/products', async (route) => {
         if (route.request().method() !== 'POST') return route.continue();
@@ -15,10 +15,8 @@ test.describe('Creación', () => {
         return route.abort();
       });
 
-      await gotoProductos(page);
-      await page.getByRole('button', { name: 'Nuevo producto' }).click();
-      const form = page.getByRole('region', { name: 'Nuevo producto' });
-      await expect(form).toBeVisible();
+      await gotoNuevoProducto(page);
+      const form = page.locator('form');
 
       // 1. Lente de contacto con Piezas por caja inválido.
       await form.getByRole('combobox', { name: 'Marca' }).selectOption({ index: 1 });
@@ -33,12 +31,13 @@ test.describe('Creación', () => {
       await expect(form.getByText(MIN_MESSAGE)).toBeVisible();
       expect(posts).toBe(0);
 
-      await form.getByRole('button', { name: 'Cancelar' }).click();
+      await form.getByRole('link', { name: 'Cancelar' }).click();
+      await expect(page).toHaveURL(/\/productos$/);
     });
   }
 
   test('Validación: piezas por caja < 1 (vacío)', async ({ page }) => {
-    // Seguridad (BASE_URL es producción): nunca dejar pasar el POST a la API real.
+    // Salvaguarda: nunca dejar pasar el POST a la API real.
     const bodies: unknown[] = [];
     await page.route('**/v1/admin/products', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
@@ -55,10 +54,8 @@ test.describe('Creación', () => {
       });
     });
 
-    await gotoProductos(page);
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
 
     // 1. Lente de contacto con Piezas por caja vacío.
     await form.getByRole('combobox', { name: 'Marca' }).selectOption({ index: 1 });
@@ -74,6 +71,7 @@ test.describe('Creación', () => {
     await expect(form.getByText(MIN_MESSAGE)).toBeVisible();
     expect(bodies).toHaveLength(0);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

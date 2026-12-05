@@ -1,7 +1,7 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Meses de garantía dependen de "Garantía"', async ({ page }) => {
@@ -10,7 +10,7 @@ test.describe('Creación', () => {
     const isCreate = (r: { method(): string; url(): string }) =>
       r.method() === 'POST' && /\/v1\/(?:admin\/)?products\/?$/.test(new URL(r.url()).pathname);
 
-    // Solo lectura en producción: el POST se intercepta y nunca llega a la API real.
+    // Solo lectura: el POST se intercepta y nunca llega a la API.
     let captured: Record<string, unknown> | undefined;
     await page.route(
       (url) => /\/v1\/(?:admin\/)?products\/?$/.test(url.pathname),
@@ -21,10 +21,8 @@ test.describe('Creación', () => {
       },
     );
 
-    await gotoProductos(page);
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
     await form.getByRole('combobox', { name: 'Categoría' }).selectOption('Armazón');
     await expect(form.getByRole('combobox', { name: 'Forma' })).toBeVisible();
 
@@ -49,7 +47,7 @@ test.describe('Creación', () => {
     await expect(hint).toBeVisible();
 
     // Llenar obligatorios y enviar (interceptado) para verificar warranty_months=null.
-    await form.getByRole('combobox', { name: 'Marca' }).selectOption('Karl Lagerfeld');
+    await form.getByRole('combobox', { name: 'Marca' }).selectOption({ index: 1 });
     await form.getByRole('textbox', { name: 'Nombre' }).fill(name);
     await form.getByRole('spinbutton', { name: 'Ancho de lente (mm)' }).fill('52');
     await form.getByRole('spinbutton', { name: 'Puente (mm)' }).fill('18');

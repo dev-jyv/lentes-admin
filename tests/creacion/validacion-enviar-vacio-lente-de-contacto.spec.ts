@@ -1,10 +1,10 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Validación: enviar vacío (lente de contacto)', async ({ page }) => {
-    // Seguridad (BASE_URL es producción): bloquear cualquier POST de creación.
+    // Salvaguarda: bloquear cualquier POST de creación.
     let posts = 0;
     await page.route('**/v1/admin/products', async (route) => {
       if (route.request().method() === 'POST') {
@@ -15,21 +15,19 @@ test.describe('Creación', () => {
       }
     });
 
-    await gotoProductos(page);
-
     // 1. "Nuevo producto" y pulsar "Guardar" sin llenar nada.
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
     await form.getByRole('button', { name: 'Guardar' }).click();
 
     // Esperado: mensaje general, errores por campo, foco en Marca, formulario abierto, sin POST.
     await expect(form.getByText('Revisa los campos obligatorios.')).toBeVisible();
     await expect(form.getByText('Este campo es obligatorio.')).toHaveCount(3);
     await expect(form.getByRole('combobox', { name: 'Marca' })).toBeFocused();
-    await expect(form).toBeVisible();
+    await expect(page).toHaveURL(/\/productos\/nuevo$/);
     expect(posts).toBe(0);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

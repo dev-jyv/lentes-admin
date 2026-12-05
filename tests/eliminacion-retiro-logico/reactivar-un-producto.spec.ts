@@ -1,54 +1,58 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, expectSaved, gotoEditarProducto, gotoProductos, productRow } from '../fixtures';
+
+const isWrite = (method: string) => (r: { method(): string; url(): string }) =>
+  r.method() === method && /\/v1\/admin\/products\/[^/?]+$/.test(r.url().split('?')[0]);
 
 test.describe('Eliminación (retiro lógico)', () => {
-  test('Reactivar un producto', async ({ page }) => {
-    const isPut = (r: { method(): string; url(): string }) =>
-      r.method() === 'PUT' && /\/v1\/admin\/products\/[^/?]+$/.test(r.url().split('?')[0]);
+  test('Reactivar un producto con el interruptor', async ({ page, e2eProducts }) => {
+    const product = await e2eProducts.create({ active: false });
 
     await gotoProductos(page);
-    const filas = page.locator('tbody tr');
-    await expect(filas.first()).toBeVisible();
+    const interruptor = productRow(page, product.name).getByRole('switch', { name: `Activo: ${product.name}` });
+    await expect(interruptor).not.toBeChecked();
+    await expect(interruptor).toContainText('Inactivo');
 
-    // Producción: solo se usa la primera fila "E2E-" con estado "Inactivo". Nunca otras.
-    const textos = (await filas.allInnerTexts()).map((t) => t.trim());
-    const indice = textos.findIndex((t) => t.startsWith('E2E-') && /Inactivo/.test(t));
-    test.skip(indice === -1, 'No hay productos de prueba E2E- inactivos para reactivar');
+    // 1. Pulsar el interruptor de un producto inactivo.
+    await interruptor.click();
+    const dialogo = page.getByRole('dialog', { name: '¿Activar el producto?' });
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo).toContainText(`«${product.name}» volverá a verse en la tienda.`);
 
-    const fila = filas.nth(indice);
-    const form = page.getByRole('region', { name: 'Editar producto' });
+    // 2. "Activar".
+    const peticion = page.waitForRequest(isWrite('PATCH'));
+    await dialogo.getByRole('button', { name: 'Activar' }).click();
+    const request = await peticion;
+    expect(request.postDataJSON()).toEqual({ active: true });
+    expect((await request.response())?.ok()).toBe(true);
+
+    // Esperado: el interruptor vuelve a "Activo" y se anuncia.
+    await expect(dialogo).toBeHidden();
+    await expect(page.getByRole('status')).toHaveText(`Se activó «${product.name}».`);
+    await expect(interruptor).toBeChecked();
+    await expect(interruptor).toContainText('Activo');
+  });
+
+  test('Reactivar un producto desde el formulario', async ({ page, e2eProducts }) => {
+    const product = await e2eProducts.create({ active: false });
+
+    // 1. "Editar" un producto inactivo y marcar "Activo (visible en la tienda)".
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
     const activo = form.getByRole('checkbox', { name: 'Activo (visible en la tienda)' });
+    await expect(activo).not.toBeChecked();
+    await activo.check();
 
-    try {
-      // 1. "Editar" un producto inactivo.
-      await fila.getByRole('button', { name: 'Editar' }).click();
-      await expect(form).toBeVisible();
+    // 2. Guardar.
+    const peticion = page.waitForRequest(isWrite('PUT'));
+    await form.getByRole('button', { name: 'Guardar' }).click();
+    const request = await peticion;
+    expect(request.postDataJSON().active).toBe(true);
+    expect((await request.response())?.ok()).toBe(true);
 
-      // 2. Marcar "Activo (visible en la tienda)".
-      await activo.check();
-
-      // 3. Guardar.
-      const respuesta = page.waitForResponse((r) => isPut(r.request()));
-      await form.getByRole('button', { name: 'Guardar' }).click();
-      const res = await respuesta;
-      expect(res.ok()).toBe(true);
-      expect(res.request().postDataJSON().active).toBe(true);
-
-      // Esperado: el formulario se cierra y la fila vuelve a "Activo".
-      await expect(form).toBeHidden();
-      await expect(fila.getByRole('cell', { name: 'Activo', exact: true })).toBeVisible();
-    } finally {
-      // Salvaguarda: el producto E2E- nunca debe quedar activo en la tienda.
-      if (await form.isVisible().catch(() => false)) {
-        await form.getByRole('button', { name: 'Cancelar' }).click().catch(() => {});
-      }
-      if (await fila.getByRole('cell', { name: 'Activo', exact: true }).count().catch(() => 0)) {
-        await fila.getByRole('button', { name: 'Editar' }).click();
-        await activo.uncheck();
-        await form.getByRole('button', { name: 'Guardar' }).click();
-        await expect(fila.getByRole('cell', { name: 'Inactivo', exact: true })).toBeVisible();
-      }
-    }
+    // Esperado: vuelve a la lista con el interruptor en "Activo".
+    await expectSaved(page, product.name);
+    await expect(productRow(page, product.name).getByRole('switch')).toBeChecked();
   });
 });

@@ -1,4 +1,4 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
 import { test, expect } from '../fixtures';

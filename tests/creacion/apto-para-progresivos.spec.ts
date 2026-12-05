@@ -1,13 +1,12 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Apto para progresivos', async ({ page }) => {
-    await gotoProductos(page);
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
+    await gotoNuevoProducto(page);
 
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
+    const form = page.locator('form');
     await form.getByRole('combobox', { name: 'Categoría' }).selectOption('Armazón');
 
     const alto = form.getByLabel('Alto de mica');
@@ -27,7 +26,7 @@ test.describe('Creación', () => {
     await expect(apto).toHaveAttribute('aria-live', 'polite');
 
     // Solo lectura: no se guarda nada
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

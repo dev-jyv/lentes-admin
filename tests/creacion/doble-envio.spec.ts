@@ -1,11 +1,11 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos, type Route } from '../fixtures';
+import { test, expect, gotoNuevoProducto, type Route } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Doble envío', async ({ page }) => {
-    // Seguridad: BASE_URL es producción; el POST de creación NUNCA llega a la API real.
+    // El POST de creación se simula (no llega a la API): basta con contar cuántos salen.
     const cors = {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*',
@@ -52,13 +52,9 @@ test.describe('Creación', () => {
       });
     });
 
-    await gotoProductos(page);
-    await expect(page.locator('tbody tr').first()).toBeVisible();
-
     // 1. Llenar el formulario y hacer doble clic rápido en "Guardar".
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
+    await gotoNuevoProducto(page);
+    const form = page.locator('form');
     await form.getByRole('combobox', { name: 'Marca' }).selectOption({ index: 1 });
     await form.getByRole('textbox', { name: 'Nombre' }).fill(name);
     await expect(form.getByRole('textbox', { name: 'Slug (URL)' })).not.toHaveValue('');
@@ -71,9 +67,9 @@ test.describe('Creación', () => {
     await expect(busy).toBeDisabled();
     await expect(busy).toHaveAttribute('aria-busy', 'true');
 
-    // Se cierra el formulario y aparece una sola fila nueva.
-    await expect(form).toBeHidden();
-    await expect(page.getByRole('row', { name: new RegExp(name) })).toHaveCount(1);
+    // Vuelve a la lista con un solo aviso de guardado y una sola petición.
+    await expect(page).toHaveURL(/\/productos$/);
+    await expect(page.getByRole('status')).toHaveText(`Se guardó «${name}».`);
     expect(posts).toBe(1);
   });
 });

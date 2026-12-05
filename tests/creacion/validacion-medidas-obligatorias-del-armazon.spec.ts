@@ -1,6 +1,6 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 const MEASURES = [
   { label: 'Ancho de lente', value: '52' },
@@ -11,7 +11,7 @@ const MEASURES = [
 test.describe('Creación', () => {
   for (const empty of MEASURES) {
     test(`Validación: medidas obligatorias del armazón (sin ${empty.label})`, async ({ page }) => {
-      // Seguridad (BASE_URL es producción): intercepta el POST de creación antes de Guardar.
+      // Salvaguarda: intercepta el POST de creación antes de Guardar.
       let posts = 0;
       await page.route('**/v1/admin/products', async (route) => {
         if (route.request().method() !== 'POST') return route.continue();
@@ -19,10 +19,8 @@ test.describe('Creación', () => {
         return route.abort();
       });
 
-      await gotoProductos(page);
-      await page.getByRole('button', { name: 'Nuevo producto' }).click();
-      const form = page.getByRole('region', { name: 'Nuevo producto' });
-      await expect(form).toBeVisible();
+      await gotoNuevoProducto(page);
+      const form = page.locator('form');
 
       // 1. Armazón con Marca, Nombre y Slug, dejando vacía una medida.
       await form.getByRole('combobox', { name: 'Categoría' }).selectOption('Armazón');
@@ -44,7 +42,8 @@ test.describe('Creación', () => {
       await expect(form.getByText('Captura las tres medidas del armazón.')).toBeVisible();
       expect(posts).toBe(0);
 
-      await form.getByRole('button', { name: 'Cancelar' }).click();
+      await form.getByRole('link', { name: 'Cancelar' }).click();
+      await expect(page).toHaveURL(/\/productos$/);
     });
   }
 });

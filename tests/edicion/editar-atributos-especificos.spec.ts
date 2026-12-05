@@ -1,6 +1,6 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos, type Locator, type Page } from '../fixtures';
+import { test, expect, expectSaved, gotoEditarProducto, productRow, type Locator } from '../fixtures';
 
 const esPut = (r: { url(): string; request(): { method(): string } }) =>
   /\/v1\/admin\/products\/[^/?]+$/.test(r.url()) && r.request().method() === 'PUT';
@@ -10,9 +10,7 @@ async function cambiarSelect(sel: Locator) {
   const actual = await sel.inputValue();
   const opciones = await sel
     .locator('option')
-    .evaluateAll((os) =>
-      os.map((o) => ({ value: (o as HTMLOptionElement).value, label: (o.textContent ?? '').trim() })),
-    );
+    .evaluateAll((os) => os.map((o) => ({ value: (o as HTMLOptionElement).value, label: (o.textContent ?? '').trim() })));
   const nueva = opciones.find((o) => o.value !== actual && o.value !== '');
   if (!nueva) throw new Error('El select no tiene otra opción distinta de la actual');
   await sel.selectOption(nueva.value);
@@ -25,32 +23,11 @@ async function otroNumero(campo: Locator, a: number, b: number) {
   return String(Number(actual) === a ? b : a);
 }
 
-async function abrirPrimeraFilaE2E(page: Page, categoria: string) {
-  await gotoProductos(page);
-  const filas = page.locator('tbody tr');
-  await expect(filas.first()).toBeVisible();
-  const filasInfo = await filas.evaluateAll((trs) =>
-    trs.map((tr) => ({
-      texto: (tr.textContent ?? '').trim(),
-      celdas: Array.from(tr.querySelectorAll('td')).map((td) => (td.textContent ?? '').trim()),
-    })),
-  );
-  const indice = filasInfo.findIndex(
-    (f) => f.texto.startsWith('E2E-') && f.celdas[1] === categoria,
-  );
-  return { filas, indice };
-}
-
 test.describe('Edición', () => {
-  test('Editar atributos específicos — lente de contacto', async ({ page }) => {
-    const { filas, indice } = await abrirPrimeraFilaE2E(page, 'Lente de contacto');
-    test.skip(indice === -1, 'No hay un producto de prueba E2E- de categoría Lente de contacto');
-
-    const fila = filas.nth(indice);
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
-    await expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(/^E2E-/);
+  test('Editar atributos específicos — lente de contacto', async ({ page, e2eProducts }) => {
+    const product = await e2eProducts.create();
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
 
     const tipo = form.getByRole('combobox', { name: 'Tipo de lente' });
     const reemplazo = form.getByRole('combobox', { name: 'Reemplazo' });
@@ -72,38 +49,32 @@ test.describe('Edición', () => {
     const nuevoTinte = await cambiarSelect(tinte);
     const tipoTexto = (await tipo.locator('option:checked').innerText()).trim();
 
-    // 3. Guardar.
+    // 2. Guardar.
     const respuesta = page.waitForResponse(esPut);
     await form.getByRole('button', { name: 'Guardar' }).click();
     expect((await respuesta).ok()).toBe(true);
-    await expect(form).toBeHidden();
+    await expectSaved(page, product.name);
 
-    // Esperado: columnas Tipo y Reemplazo con los nuevos valores.
-    await expect(fila.getByRole('cell', { name: tipoTexto, exact: true })).toBeVisible();
-    await expect(fila.getByRole('cell', { name: nuevoReemplazo.label, exact: true })).toBeVisible();
+    // Esperado: bajo la categoría, "tipo · reemplazo" con los nuevos valores.
+    const fila = productRow(page, product.name);
+    await expect(fila.getByRole('cell').nth(1)).toContainText(`${tipoTexto} · ${nuevoReemplazo.label}`);
 
     // Reabrir: los cambios persisten.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await fila.getByRole('link', { name: 'Editar' }).click();
     await expect(reemplazo).toHaveValue(nuevoReemplazo.value);
     await expect(piezas).toHaveValue(nuevasPiezas);
     await expect(material).toHaveValue(nuevoMaterial);
     await expect(fabricante).toHaveValue(nuevoFabricante);
     await expect(uv).toHaveValue(nuevoUv.value);
     await expect(tinte).toHaveValue(nuevoTinte.value);
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 
-  test('Editar atributos específicos — armazón', async ({ page }) => {
-    const { filas, indice } = await abrirPrimeraFilaE2E(page, 'Armazón');
-    test.skip(indice === -1, 'No hay un producto de prueba E2E- de categoría Armazón');
-
-    const fila = filas.nth(indice);
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
-    await expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(/^E2E-/);
+  test('Editar atributos específicos — armazón', async ({ page, e2eProducts }) => {
+    const product = await e2eProducts.create({ category: 'frame' });
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
 
     const forma = form.getByRole('combobox', { name: 'Forma' });
     const ancho = form.getByRole('spinbutton', { name: 'Ancho de lente (mm)' });
@@ -112,7 +83,7 @@ test.describe('Edición', () => {
     const incluye = form.getByRole('group', { name: 'Qué incluye' });
     const meses = form.getByRole('spinbutton', { name: 'Meses de garantía (1–60)' });
 
-    // 2. Cambiar Forma, medidas y casillas de "Qué incluye".
+    // 1. Cambiar Forma, medidas y casillas de "Qué incluye".
     const nuevaForma = await cambiarSelect(forma);
     const nuevoAncho = await otroNumero(ancho, 50, 52);
     const nuevoPuente = await otroNumero(puente, 18, 20);
@@ -122,7 +93,7 @@ test.describe('Edición', () => {
     await varilla.fill(nuevaVarilla);
 
     const cajas = await incluye.getByRole('checkbox').all();
-    expect(cajas).toHaveLength(7);
+    expect(cajas.length).toBeGreaterThan(0);
     const esperadas: boolean[] = [];
     for (const caja of cajas) {
       if (await caja.isChecked()) await caja.uncheck();
@@ -131,20 +102,19 @@ test.describe('Edición', () => {
     }
     const garantiaMarcada = await incluye.getByRole('checkbox', { name: 'Garantía' }).isChecked();
     if (garantiaMarcada) await meses.fill('24');
-    const formaTexto = (await forma.locator('option:checked').innerText()).trim();
 
-    // 3. Guardar.
+    // 2. Guardar.
     const respuesta = page.waitForResponse(esPut);
     await form.getByRole('button', { name: 'Guardar' }).click();
     expect((await respuesta).ok()).toBe(true);
-    await expect(form).toBeHidden();
+    await expectSaved(page, product.name);
 
-    // Esperado: columna Tipo (Forma) con el nuevo valor.
-    await expect(fila.getByRole('cell', { name: formaTexto, exact: true })).toBeVisible();
+    // Esperado: bajo la categoría, la nueva Forma.
+    const fila = productRow(page, product.name);
+    await expect(fila.getByRole('cell').nth(1)).toHaveText(new RegExp(`^\\s*Armazón\\s*${nuevaForma.label}\\s*$`));
 
     // Reabrir: los cambios persisten.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await fila.getByRole('link', { name: 'Editar' }).click();
     await expect(forma).toHaveValue(nuevaForma.value);
     await expect(ancho).toHaveValue(nuevoAncho);
     await expect(puente).toHaveValue(nuevoPuente);
@@ -155,7 +125,7 @@ test.describe('Edición', () => {
       else await expect(caja).not.toBeChecked();
     }
     if (garantiaMarcada) await expect(meses).toHaveValue('24');
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

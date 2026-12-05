@@ -1,11 +1,10 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
 test.describe('Creación', () => {
   test('Slug editado a mano deja de autogenerarse', async ({ page }) => {
-    await gotoProductos(page);
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
+    await gotoNuevoProducto(page);
 
     const nombre = page.getByRole('textbox', { name: 'Nombre' });
     const slug = page.getByRole('textbox', { name: 'Slug (URL)' });
@@ -21,12 +20,13 @@ test.describe('Creación', () => {
 
     // Esperado: el Slug conserva el valor manual.
     await expect(slug).toHaveValue('mi-slug-manual');
-    // Hint (build nueva; en prod actual no existe).
+    // Hint del slug.
     await expect(
       page.getByText('Así se verá en la dirección de la tienda. Se llena solo a partir del nombre.'),
     ).toBeVisible();
 
     // Solo lectura: cerrar sin guardar.
-    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

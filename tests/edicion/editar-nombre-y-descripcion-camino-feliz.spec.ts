@@ -1,27 +1,23 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, expectSaved, gotoProductos, productRow } from '../fixtures';
 
 test.describe('Edición', () => {
-  test('Editar nombre y descripción — camino feliz', async ({ page }) => {
+  test('Editar nombre y descripción — camino feliz', async ({ page, e2eProducts }) => {
+    const product = await e2eProducts.create();
+
     await gotoProductos(page);
     const filas = page.locator('tbody tr');
-    await expect(filas.first()).toBeVisible();
+    const totalAntes = await filas.count();
+    const indice = (await filas.allInnerTexts()).findIndex((t) => t.includes(product.name));
+    expect(indice).toBeGreaterThanOrEqual(0);
 
-    // Producción: solo se edita la primera fila de prueba "E2E-".
-    const textos = (await filas.allInnerTexts()).map((t) => t.trim());
-    const indice = textos.findIndex((t) => t.startsWith('E2E-'));
-    test.skip(indice === -1, 'No hay productos de prueba E2E- para editar');
-    const totalAntes = textos.length;
-
-    await filas.nth(indice).getByRole('button', { name: 'Editar' }).click();
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
-
+    await productRow(page, product.name).getByRole('link', { name: 'Editar' }).click();
+    const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug (URL)' });
     const descripcion = form.getByRole('textbox', { name: 'Descripción' });
-    await expect(nombre).toHaveValue(/^E2E-/);
+    await expect(nombre).toHaveValue(product.name);
     const slugAntes = await slug.inputValue();
 
     // 1. Cambiar Nombre y Descripción.
@@ -37,19 +33,19 @@ test.describe('Edición', () => {
     await form.getByRole('button', { name: 'Guardar' }).click();
     expect((await respuesta).ok()).toBe(true);
 
-    // Esperado: el formulario se cierra.
-    await expect(form).toBeHidden();
+    // Esperado: vuelve a la lista y anuncia el guardado con el nombre nuevo.
+    await expectSaved(page, nuevoNombre);
 
     // La fila se actualiza en su lugar, sin duplicarse ni moverse.
     await expect(filas.nth(indice)).toContainText(nuevoNombre);
+    await expect(productRow(page, product.name)).toHaveCount(0);
     await expect(filas).toHaveCount(totalAntes);
 
     // El slug no cambia y la descripción es la nueva.
-    await filas.nth(indice).getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await productRow(page, nuevoNombre).getByRole('link', { name: 'Editar' }).click();
     await expect(slug).toHaveValue(slugAntes);
     await expect(descripcion).toHaveValue(nuevaDescripcion);
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

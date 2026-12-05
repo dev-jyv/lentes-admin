@@ -1,12 +1,14 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
 import { test, expect, gotoProductos, type Page } from '../fixtures';
 
 // Solo lectura: los 500 se simulan con page.route; no se envía ningún formulario.
-// productos.ts carga en paralelo GET /v1/admin/brands, GET /v1/admin/catalogs (CatalogStore) y la lista de productos.
-// - Marcas con error: el catch del Promise.all muestra problemMessage(e, 'productos.loadFailed').
-// - Catálogos con error: CatalogStore.load() no lanza; productos.ts muestra catalogs.error() ('catalogos.loadFailed').
+// producto-form.ts carga en paralelo GET /v1/admin/brands, GET /v1/admin/catalogs (CatalogStore) y, al
+// editar, el producto. Sin marcas o sin catálogo no hay con qué llenar el formulario: la página muestra
+// la alerta en lugar del formulario.
+// - Marcas con error: el catch del Promise.all muestra problemMessage(e, 'productos.formLoadFailed').
+// - Catálogos con error: CatalogStore.load() no lanza; el formulario muestra catalogs.error() ('catalogos.loadFailed').
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -29,53 +31,43 @@ async function failWith500(page: Page, glob: string) {
 
 test.describe('Creación', () => {
   test('Marcas o catálogo no disponibles: marcas con 500', async ({ page }) => {
-    // listBrands() llama a /v1/brands (endpoint público), no a /v1/admin/brands.
-    await failWith500(page, '**/v1/brands*');
+    await failWith500(page, '**/v1/admin/brands*');
 
-    // La alerta aparece junto a la tabla (los productos cargan aparte), por lo que gotoProductos sigue siendo válido.
-    await gotoProductos(page);
+    await page.goto('/productos/nuevo');
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
 
-    // Alerta de carga.
-    const alert = page.getByRole('alert').first();
-    await expect(alert).toHaveText('No se pudieron cargar los productos.');
-
-    // Abrir el formulario: la marca queda solo con "Elegir…".
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
-    const brand = form.getByRole('combobox', { name: 'Marca' });
-    await expect(brand.getByRole('option')).toHaveCount(1);
-    await expect(brand.getByRole('option').first()).toHaveText(/Elegir/);
+    // Alerta de carga y sin formulario: no se puede crear un producto sin marca.
+    await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar las marcas para el formulario. Recarga la página para intentarlo de nuevo.');
+    await expect(page.locator('form')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Guardar' })).toHaveCount(0);
     test.info().annotations.push({
       type: 'observado',
-      description: 'Sin marcas (500) el combo Marca solo ofrece "Elegir…"; no se puede crear un producto sin marca.',
+      description: 'Sin marcas (500) la página de alta dice que no se pudieron cargar las marcas y no pinta el formulario.',
     });
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    // La salida sigue disponible.
+    await page.getByRole('link', { name: '← Productos' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 
   test('Marcas o catálogo no disponibles: catálogos con 500', async ({ page }) => {
     await failWith500(page, '**/v1/admin/catalogs*');
 
+    // La lista sigue cargando sin catálogo (las etiquetas de tipo y reemplazo caen al código legible).
     await gotoProductos(page);
 
-    await expect(page.getByRole('alert').first()).toHaveText('No se pudieron cargar los catálogos.');
+    await page.getByRole('link', { name: 'Nuevo producto' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Nuevo producto' }).click();
-    const form = page.getByRole('region', { name: 'Nuevo producto' });
-    await expect(form).toBeVisible();
-
-    // Los combos de catálogo quedan sin opciones; la marca sí carga.
-    await expect(form.getByRole('combobox', { name: 'Tipo de lente' }).getByRole('option')).toHaveCount(0);
-    await expect(form.getByRole('combobox', { name: 'Reemplazo' }).getByRole('option')).toHaveCount(0);
-    await expect(form.getByRole('combobox', { name: 'Marca' }).getByRole('option').nth(1)).toBeAttached();
+    // Sin catálogo no hay opciones de tipo, reemplazo, forma…: alerta en lugar de un formulario vacío.
+    await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar los catálogos.');
+    await expect(page.locator('form')).toHaveCount(0);
     test.info().annotations.push({
       type: 'observado',
-      description: 'Sin catálogos (500) Tipo de lente y Reemplazo quedan vacíos y las etiquetas de la tabla caen al código legible.',
+      description: 'Sin catálogos (500) la página de alta muestra la alerta del catálogo y no ofrece el formulario.',
     });
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await page.getByRole('link', { name: '← Productos' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
   });
 });

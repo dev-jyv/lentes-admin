@@ -309,7 +309,7 @@ export default class ProductoForm implements OnInit {
       this.ready.set(true);
     } catch (e) {
       const gone = e instanceof HttpErrorResponse && e.status === 404;
-      this.loadError.set(gone ? t('productos.notFound') : problemMessage(e, t('productos.loadFailed')));
+      this.loadError.set(gone ? t('productos.notFound') : problemMessage(e, t('productos.formLoadFailed')));
     }
   }
 

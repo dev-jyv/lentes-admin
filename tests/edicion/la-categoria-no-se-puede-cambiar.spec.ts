@@ -1,10 +1,10 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoEditarProducto } from '../fixtures';
 
 test.describe('Edición', () => {
-  test('La categoría no se puede cambiar', async ({ page }) => {
-    // Salvaguarda (producción): contar y abortar cualquier PUT de edición.
+  test('La categoría no se puede cambiar', async ({ page, e2eProducts }) => {
+    // Salvaguarda: contar y abortar cualquier PUT de edición.
     let puts = 0;
     await page.route('**/v1/admin/products/*', async (route) => {
       if (route.request().method() === 'PUT') {
@@ -15,42 +15,23 @@ test.describe('Edición', () => {
       }
     });
 
-    await gotoProductos(page);
-    const filas = page.locator('tbody tr');
-    await expect(filas.first()).toBeVisible();
-
-    // Primera fila de prueba "E2E-"; si no hay, la primera fila.
-    const e2e = filas.filter({ hasText: /^\s*E2E-/ });
-    const fila = (await e2e.count()) > 0 ? e2e.first() : filas.first();
+    const product = await e2eProducts.create({ category: 'frame' });
 
     // 1. "Editar" e intentar cambiar el select "Categoría".
-    // Categoría de la fila elegida (columna "Categoría"), para esperar a que el formulario cargue.
-    const columnas = await page.locator('thead th').allTextContents();
-    const idxCategoria = columnas.findIndex((c) => c.trim() === 'Categoría');
-    const categoriaFila = ((await fila.locator('td').nth(idxCategoria).textContent()) ?? '').trim();
-
-    await fila.getByRole('button', { name: 'Editar' }).click();
-
-    const form = page.getByRole('region', { name: 'Editar producto' });
-    await expect(form).toBeVisible();
+    await gotoEditarProducto(page, product);
+    const form = page.locator('form');
 
     const categoria = form.getByRole('combobox', { name: 'Categoría' });
     await expect(categoria).toBeDisabled();
-    await expect(
-      form.getByText('La categoría no se puede cambiar después de crear el producto.'),
-    ).toBeVisible();
-
-    // El formulario pinta primero el valor por defecto; esperar a que refleje el producto elegido.
-    await expect
-      .poll(() => categoria.evaluate((s) => (s as HTMLSelectElement).selectedOptions[0]?.textContent?.trim()))
-      .toBe(categoriaFila);
+    await expect(form.getByText('La categoría no se puede cambiar después de crear el producto.')).toBeVisible();
+    await expect(categoria).toHaveAccessibleDescription('La categoría no se puede cambiar después de crear el producto.');
+    await expect(categoria.locator('option:checked')).toHaveText('Armazón');
 
     const valorActual = await categoria.inputValue();
     const otra = await categoria
       .locator('option')
       .evaluateAll(
-        (opts, actual) =>
-          (opts as HTMLOptionElement[]).find((o) => o.value && o.value !== actual)?.value ?? null,
+        (opts, actual) => (opts as HTMLOptionElement[]).find((o) => o.value && o.value !== actual)?.value ?? null,
         valorActual,
       );
     const camposAntes = await form.getByRole('spinbutton').count();
@@ -66,9 +47,9 @@ test.describe('Edición', () => {
     await expect(categoria).toHaveValue(valorActual);
     await expect(form.getByRole('spinbutton')).toHaveCount(camposAntes);
 
-    // Solo lectura: cerrar sin guardar y verificar que no hubo envíos.
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    // Solo lectura: volver sin guardar y verificar que no hubo envíos.
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
     expect(puts).toBe(0);
   });
 });

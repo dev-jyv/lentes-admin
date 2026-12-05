@@ -1,12 +1,12 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoNuevoProducto } from '../fixtures';
 
-// Todas las respuestas se simulan: el POST nunca llega a la API real (BASE_URL es producción).
+// Todas las respuestas se simulan: el POST nunca llega a la API.
 // Nota 401: el interceptor (api.interceptor.ts) solo agrega el Bearer y no hace refresh ni redirige;
 // problemMessage() convierte 401 en errors.sessionExpired. No se tocan /v1/auth/*, así que la sesión
-// guardada (storageState) no se invalida.
+// del navegador no se invalida.
 const cases: { name: string; status: number | 'abort'; body?: object; message: string }[] = [
   {
     name: '400 con detail',
@@ -50,14 +50,9 @@ test.describe('Creación', () => {
         });
       });
 
-      await gotoProductos(page);
-      await expect(page.locator('tbody tr').first()).toBeVisible();
-      const rowCount = await page.locator('tbody tr').count();
-
       // Abrir el formulario de creación (lente de contacto por defecto) y llenarlo.
-      await page.getByRole('button', { name: 'Nuevo producto' }).click();
-      const form = page.getByRole('region', { name: 'Nuevo producto' });
-      await expect(form).toBeVisible();
+      await gotoNuevoProducto(page);
+      const form = page.locator('form');
       await form.getByRole('combobox', { name: 'Marca' }).selectOption({ index: 1 });
       await form.getByRole('textbox', { name: 'Nombre' }).fill(name);
       const slug = await form.getByRole('textbox', { name: 'Slug (URL)' }).inputValue();
@@ -70,16 +65,15 @@ test.describe('Creación', () => {
       await expect(form.getByRole('alert')).toHaveText(c.message);
       expect(posts).toBe(1);
 
-      // El formulario se conserva y "Guardar" se rehabilita.
-      await expect(form).toBeVisible();
+      // Se queda en la página del formulario con los datos y "Guardar" se rehabilita.
+      await expect(page).toHaveURL(/\/productos\/nuevo$/);
       await expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(name);
       await expect(form.getByRole('textbox', { name: 'Slug (URL)' })).toHaveValue(slug);
       await expect(form.getByRole('button', { name: 'Guardar' })).toBeEnabled();
-      await expect(page.locator('tbody tr')).toHaveCount(rowCount);
 
-      // Cerrar con "Cancelar".
-      await form.getByRole('button', { name: 'Cancelar' }).click();
-      await expect(form).toBeHidden();
+      // Volver con "Cancelar".
+      await form.getByRole('link', { name: 'Cancelar' }).click();
+      await expect(page).toHaveURL(/\/productos$/);
     });
   }
 });
