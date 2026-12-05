@@ -15,7 +15,7 @@ import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
 import { revealErrors } from '../../core/form-errors';
 import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 
 @Component({
   selector: 'app-productos',
@@ -220,7 +220,7 @@ import { focusAfterRender } from '../../shared/focus';
           @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
           <div class="form-actions">
             <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
       </section>
@@ -276,6 +276,7 @@ import { focusAfterRender } from '../../shared/focus';
 export default class Productos implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly products = signal<AdminProduct[]>([]);
   protected readonly brands = signal<Brand[]>([]);
@@ -359,6 +360,7 @@ export default class Productos implements OnInit {
     this.state.set(emptyProductForm(this.catalogs.catalogs()));
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -370,12 +372,19 @@ export default class Productos implements OnInit {
     this.state.set(productFormFrom(p, this.catalogs.catalogs()));
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
 
   protected autoSlug() {
     if (!this.slugTouched && !this.editingId()) this.state.update((s) => ({ ...s, slug: slugify(s.name) }));
+  }
+
+  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
+  protected close() {
+    this.editing.set(false);
+    this.returnFocus.restore();
   }
 
   protected async save(event: Event) {
@@ -393,7 +402,7 @@ export default class Productos implements OnInit {
       this.products.update((list) =>
         id ? list.map((p) => (p.id === id ? saved : p)) : [saved, ...list],
       );
-      this.editing.set(false);
+      this.close();
     } catch (e) {
       this.error.set(problemMessage(e, t('productos.saveFailed')));
     } finally {

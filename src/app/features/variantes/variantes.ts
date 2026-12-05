@@ -11,7 +11,7 @@ import { StockAdjust } from '../inventario/stock-adjust';
 import { t, TPipe } from '../../core/i18n';
 import { revealErrors } from '../../core/form-errors';
 import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 
 interface VariantForm {
   sku: string;
@@ -136,7 +136,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : String(n));
           @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
           <div class="form-actions">
             <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
       </section>
@@ -144,7 +144,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : String(n));
 
     @if (adjusting(); as v) {
       <div class="mb-8 max-w-3xl">
-        <app-stock-adjust [variantId]="v.id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted()" (closed)="adjusting.set(null)" />
+        <app-stock-adjust [variantId]="v.id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted()" (closed)="closeAdjust()" />
       </div>
     }
 
@@ -209,7 +209,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : String(n));
               <td class="actions">
                 <button type="button" class="link" (click)="startEdit(v)">{{ 'common.edit' | t }}</button>
                 @if (!v.on_demand) {
-                  <button type="button" class="link" (click)="adjusting.set(v)">{{ 'variantes.adjustStock' | t }}</button>
+                  <button type="button" class="link" (click)="openAdjust(v)">{{ 'variantes.adjustStock' | t }}</button>
                 }
               </td>
             </tr>
@@ -235,6 +235,7 @@ export default class Variantes implements OnInit {
   protected swatchOf = (c: string | null | undefined) => this.catalogs.swatch('frame_color', c);
   private readonly api = inject(DefaultService);
   private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
   protected readonly variants = signal<AdminVariant[]>([]);
   protected readonly maxRows = MAX_ROWS;
@@ -247,6 +248,18 @@ export default class Variantes implements OnInit {
   protected readonly editing = signal(false);
   protected readonly editingId = signal<string | null>(null);
   protected readonly adjusting = signal<AdminVariant | null>(null);
+  private readonly adjustFocus = new ReturnFocus(this.injector);
+
+  protected openAdjust(v: AdminVariant) {
+    this.adjustFocus.remember();
+    this.adjusting.set(v);
+  }
+
+  /** Cierra el ajuste y devuelve el foco al "Ajustar existencia" de la fila. */
+  protected closeAdjust() {
+    this.adjusting.set(null);
+    this.adjustFocus.restore();
+  }
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -294,6 +307,7 @@ export default class Variantes implements OnInit {
     this.state.set(empty());
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -310,8 +324,15 @@ export default class Variantes implements OnInit {
     });
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
+  }
+
+  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
+  protected close() {
+    this.editing.set(false);
+    this.returnFocus.restore();
   }
 
   protected async save(event: Event) {
@@ -339,7 +360,7 @@ export default class Variantes implements OnInit {
       const id = this.editingId();
       await firstValueFrom(id ? this.api.adminUpdateVariant(id, body) : this.api.adminCreateVariant(body));
       await this.load();
-      this.editing.set(false);
+      this.close();
     } catch (e) {
       this.error.set(problemMessage(e, t('variantes.saveFailed')));
     } finally {

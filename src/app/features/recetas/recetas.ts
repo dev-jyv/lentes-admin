@@ -1,10 +1,11 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, Injector, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { AdminPrescription, RxStatus } from '../../api/generated/model';
 import { formatDate, formatDateTime } from '../../core/format';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
+import { focusAfterRender, pageHeading } from '../../shared/focus';
 
 const TABS: { value: RxStatus; label: string }[] = [
   { value: 'pending', label: t('recetas.tabs.pending') },
@@ -78,13 +79,13 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
                 <textarea [id]="'reason-' + r.id" rows="2" class="field w-full" [value]="reason()" (input)="reason.set(val($event))"></textarea>
                 <div class="flex gap-2">
                   <button type="button" class="btn btn-danger" [disabled]="busy() || !reason().trim()" (click)="review(r, 'rejected')">{{ 'recetas.reject' | t }}</button>
-                  <button type="button" class="btn btn-secondary" (click)="rejecting.set(null)">{{ 'common.cancel' | t }}</button>
+                  <button type="button" class="btn btn-secondary" (click)="cancelReject(r.id)">{{ 'common.cancel' | t }}</button>
                 </div>
               </div>
             } @else {
               <div class="flex gap-2">
                 <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="review(r, 'approved')">{{ 'recetas.approve' | t }}</button>
-                <button type="button" class="btn btn-secondary" (click)="startReject(r.id)">{{ 'recetas.reject' | t }}</button>
+                <button type="button" [id]="'reject-' + r.id" class="btn btn-secondary" (click)="startReject(r.id)">{{ 'recetas.reject' | t }}</button>
               </div>
             }
           }
@@ -97,6 +98,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
 })
 export default class Recetas implements OnInit {
   private readonly api = inject(DefaultService);
+  private readonly injector = inject(Injector);
   protected readonly tabs = TABS;
   protected readonly tab = signal<RxStatus>('pending');
   protected readonly items = signal<AdminPrescription[]>([]);
@@ -149,12 +151,20 @@ export default class Recetas implements OnInit {
     }
   }
 
+  // El motivo reemplaza los botones de la fila: el foco va al campo y, al cancelar, vuelve a "Rechazar" (WCAG 2.4.3).
   protected startReject(id: string) {
     this.reason.set('');
     this.rejecting.set(id);
+    focusAfterRender(this.injector, () => document.getElementById('reason-' + id));
+  }
+
+  protected cancelReject(id: string) {
+    this.rejecting.set(null);
+    focusAfterRender(this.injector, () => document.getElementById('reject-' + id) ?? pageHeading());
   }
 
   protected async review(r: AdminPrescription, status: 'approved' | 'rejected') {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -163,6 +173,8 @@ export default class Recetas implements OnInit {
       );
       this.rejecting.set(null);
       await this.load();
+      // La receta revisada sale de la lista: el foco va al título de la vista.
+      focusAfterRender(this.injector, pageHeading);
     } catch (e) {
       this.error.set(problemMessage(e, t('recetas.reviewFailed')));
     } finally {

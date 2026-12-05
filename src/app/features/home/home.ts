@@ -17,7 +17,7 @@ import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { revealErrors } from '../../core/form-errors';
 import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 import { PromiseIconView } from '../../shared/promise-icon';
 import { BannerTable } from './banner-table';
 import { MosaicGrid, type MosaicCell } from './mosaic-grid';
@@ -162,7 +162,7 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
           @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
           <div class="form-actions sm:col-span-2">
             <button type="submit" class="btn btn-primary" [disabled]="busy() || uploading()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="editing.set(false)">{{ 'common.cancel' | t }}</button>
+            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
           </div>
         </form>
       </section>
@@ -262,6 +262,7 @@ export default class HomeContent implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly http = inject(HttpClient);
   private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   private readonly catalogs = inject(CatalogStore);
   private readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
 
@@ -359,6 +360,7 @@ export default class HomeContent implements OnInit {
   private open() {
     this.error.set(null);
     this.model().reset();
+    this.returnFocus.remember();
     this.editing.set(true);
     focusAfterRender(this.injector, this.formTitle);
   }
@@ -409,6 +411,12 @@ export default class HomeContent implements OnInit {
     }
   }
 
+  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
+  protected close() {
+    this.editing.set(false);
+    this.returnFocus.restore();
+  }
+
   protected async save(event: Event) {
     event.preventDefault();
     if (this.busy()) return;
@@ -421,7 +429,7 @@ export default class HomeContent implements OnInit {
       const id = this.editingId();
       await firstValueFrom(id ? this.api.adminUpdateHomeBanner(id, body) : this.api.adminCreateHomeBanner(body));
       await this.loadBanners();
-      this.editing.set(false);
+      this.close();
     } catch (e) {
       // 409: otro banner del mosaico vigente en la misma celda; la API dice cuál y qué hacer.
       this.error.set(problemMessage(e, t('homeAdmin.saveFailed')));
