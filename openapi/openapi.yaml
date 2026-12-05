@@ -1971,7 +1971,7 @@ paths:
   /v1/admin/variants:
     get:
       operationId: adminListVariants
-      summary: Variantes de un producto, incluidas las inactivas
+      summary: Variantes de un producto, incluidas las inactivas (404 si el producto no existe o está eliminado)
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1991,6 +1991,8 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/AdminVariant" }
+        "404":
+          $ref: "#/components/responses/Problem"
     post:
       operationId: adminCreateVariant
       summary: Crea una variante

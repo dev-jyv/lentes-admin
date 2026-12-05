@@ -3274,7 +3274,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Variantes de un producto, incluidas las inactivas
+ * @summary Variantes de un producto, incluidas las inactivas (404 si el producto no existe o está eliminado)
  */
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientBodyOptions): Observable<TData>;
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
