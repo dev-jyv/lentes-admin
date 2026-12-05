@@ -1,9 +1,10 @@
 import { ApplicationConfig, DOCUMENT, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter, TitleStrategy, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
+import { provideRouter, RouteReuseStrategy, TitleStrategy, withComponentInputBinding, withNavigationErrorHandler } from '@angular/router';
 import { routes } from './app.routes';
 import { apiInterceptor } from './core/api.interceptor';
 import { claimChunkReload, isChunkLoadError } from './core/chunk-reload';
+import { ParamsRouteReuseStrategy } from './core/route-reuse';
 import { AppTitleStrategy } from './core/title-strategy';
 
 export const appConfig: ApplicationConfig = {
@@ -29,5 +30,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(withInterceptors([apiInterceptor])),
     { provide: TitleStrategy, useClass: AppTitleStrategy },
+    // Un formulario de edición con otro :id es otro registro: componente nuevo (ver core/route-reuse.ts).
+    { provide: RouteReuseStrategy, useClass: ParamsRouteReuseStrategy },
   ],
 };
