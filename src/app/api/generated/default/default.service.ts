@@ -2612,7 +2612,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los paquetes de micas, activos o no
+ * @summary Todos los paquetes de micas, activos o no (nunca los eliminados)
  */
  adminListLensPackages<TData = AdminListLensPackages200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListLensPackages<TData = AdminListLensPackages200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2681,6 +2681,7 @@ export class DefaultService {
     );
   }
 /**
+ * Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
  * @summary Fija el orden completo de los paquetes
  */
  adminReorderLensPackages<TData = AdminReorderLensPackages200>(adminReorderLensPackagesBody: AdminReorderLensPackagesBody, options?: HttpClientBodyOptions): Observable<TData>;
@@ -2717,7 +2718,114 @@ export class DefaultService {
     );
   }
 /**
- * @summary Reemplaza los datos de un paquete; se desactiva, no se borra
+ * @summary Un paquete de micas (404 si no existe o está eliminado)
+ */
+ adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetLensPackage<TData = AdminLensPackage>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Activa o desactiva un paquete sin tocar sus demás datos
+ */
+ adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetLensPackageActive<TData = AdminLensPackage>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/lens-packages/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/lens-packages/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/lens-packages/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre para otro paquete. No se puede deshacer desde la API.
+ * @summary Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+ adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminDeleteLensPackage<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/admin/lens-packages/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Reemplaza los datos de un paquete (404 si está eliminado)
  */
  adminUpdateLensPackage<TData = AdminLensPackage>(id: string,
     lensPackageInput: LensPackageInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3860,6 +3968,9 @@ export type AdminSetHomeFeaturedClientResult = NonNullable<AdminSetHomeFeatured2
 export type AdminListLensPackagesClientResult = NonNullable<AdminListLensPackages200>
 export type AdminCreateLensPackageClientResult = NonNullable<AdminLensPackage>
 export type AdminReorderLensPackagesClientResult = NonNullable<AdminReorderLensPackages200>
+export type AdminGetLensPackageClientResult = NonNullable<AdminLensPackage>
+export type AdminSetLensPackageActiveClientResult = NonNullable<AdminLensPackage>
+export type AdminDeleteLensPackageClientResult = NonNullable<void>
 export type AdminUpdateLensPackageClientResult = NonNullable<AdminLensPackage>
 export type AdminListLensTreatmentsClientResult = NonNullable<AdminListLensTreatments200>
 export type AdminCreateLensTreatmentClientResult = NonNullable<AdminLensTreatment>

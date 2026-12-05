@@ -1558,7 +1558,7 @@ paths:
   /v1/admin/lens-packages:
     get:
       operationId: adminListLensPackages
-      summary: Todos los paquetes de micas, activos o no
+      summary: Todos los paquetes de micas, activos o no (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       responses:
@@ -1597,6 +1597,8 @@ paths:
     put:
       operationId: adminReorderLensPackages
       summary: Fija el orden completo de los paquetes
+      description: >-
+        Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1630,9 +1632,56 @@ paths:
         in: path
         required: true
         schema: { type: string, format: uuid }
+    get:
+      operationId: adminGetLensPackage
+      summary: Un paquete de micas (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Paquete
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensPackage" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetLensPackageActive
+      summary: Activa o desactiva un paquete sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Paquete actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLensPackage" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteLensPackage
+      summary: "Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible
+        y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre
+        para otro paquete. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "204":
+          description: Paquete eliminado
+        "404":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateLensPackage
-      summary: Reemplaza los datos de un paquete; se desactiva, no se borra
+      summary: Reemplaza los datos de un paquete (404 si está eliminado)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1649,6 +1698,8 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+        "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/lens-treatments:
     get:
@@ -2480,6 +2531,7 @@ components:
     AdminLensPackage:
       allOf:
         - $ref: "#/components/schemas/LensPackage"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [position, active]
           properties:
