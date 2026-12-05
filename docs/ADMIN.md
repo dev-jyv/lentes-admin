@@ -83,6 +83,9 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
     El mosaico se ve como una cuadrícula que imita el home, con la foto vigente de cada celda o el aviso "Sin foto: se muestra un bloque de color";
     no se reordena porque cada celda tiene un solo banner vigente (un segundo vigente responde `409` y se muestra su mensaje).
     Las promesas eligen un ícono de un conjunto cerrado con vista previa; junto a "Entrega" se avisa que solo se use con promesas que la tienda cumple (`docs/BRAND.md` de `lentes-web`).
+    El alta y la edición tienen su ruta (`/home/banners/nuevo`, `/home/banners/:id/editar`); el alta desde una sección o celda llega con
+    `?placement=…&menu=…` o `?placement=mosaic&slot=…`. Cada tabla tiene interruptor de activo, "Creado por"/"Modificado por" y bote, ambos con
+    confirmación. Eliminar es lógico en la API (`is_deleted`): el banner desaparece del panel y de la tienda y su imagen se conserva en R2.
 16. **Catálogos (A7, SPEC 16).** Etiquetas, orden y visibilidad salen de `GET /v1/admin/catalogs`, que el panel pide una vez por sesión (`core/catalogs.ts`, `CatalogStore`)
     y la pantalla Catálogos mantiene al día; el i18n del panel ya no tiene etiquetas de atributos. Tipo de lente y reemplazo no admiten valores nuevos.
     Se ordena con botones, como las imágenes. "Borrar" solo aparece en valores sin uso que no son de sistema; si la API responde `409`, se muestra su mensaje.

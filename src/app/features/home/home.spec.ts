@@ -1,93 +1,131 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { AdminHomeBanner } from '../../api/generated/model';
 import { testCatalogs } from '../../core/catalogs.testing';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
 import HomeContent from './home';
 
 const banner = (id: string, extra: Partial<AdminHomeBanner>): AdminHomeBanner => ({
   id, placement: 'hero', title: '', subtitle: null, cta_label: null, cta_href: null, image_url: null, image_alt: null,
-  image_key: null, menu: null, slot: null, icon: null, art: null, position: 0, active: true, starts_at: null, ends_at: null, ...extra,
+  image_key: null, menu: null, slot: null, icon: null, art: null, position: 0, active: true, starts_at: null, ends_at: null,
+  created_at: '2026-12-01T16:00:00Z', created_by_email: 'ana@example.com', updated_at: null, updated_by_email: null, ...extra,
 });
 
-async function setup(items: AdminHomeBanner[] = []) {
+const promo = banner('p1', { placement: 'promo_bar', title: 'Envío gratis', updated_at: '2026-12-04T18:30:00Z' });
+
+async function setup(items: AdminHomeBanner[] = [], api: Record<string, unknown> = {}, answer = true) {
   const catalogs = testCatalogs();
   catalogs.lens_type[1] = { ...catalogs.lens_type[1], label: 'Para astigmatismo' };
+  const ask = vi.fn(async () => answer);
   TestBed.configureTestingModule({
-    providers: [{
-      provide: DefaultService,
-      useValue: {
-        adminListHomeBanners: () => of({ items }),
-        adminListHomeFeatured: () => of({ items: [] }),
-        adminListCatalogs: () => of(catalogs),
+    providers: [
+      provideRouter([]),
+      { provide: ConfirmDialog, useValue: { ask } },
+      {
+        provide: DefaultService,
+        useValue: {
+          adminListHomeBanners: () => of({ items }),
+          adminListHomeFeatured: () => of({ items: [] }),
+          adminListCatalogs: () => of(catalogs),
+          ...api,
+        },
       },
-    }],
+    ],
   });
   const fixture = TestBed.createComponent(HomeContent);
-  await fixture.whenStable();
-  const el = fixture.nativeElement as HTMLElement;
-  const choose = async (id: string, value: string) => {
-    const select = el.querySelector(`#${id}`) as HTMLSelectElement;
-    select.value = value;
-    select.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) await fixture.whenStable();
   };
-  return { fixture, el, choose };
+  await settle();
+  return { fixture, el: fixture.nativeElement as HTMLElement, ask, settle };
 }
 
-const ids = (el: HTMLElement) => [...el.querySelectorAll('form [id]')].map((n) => n.id);
+const switchOf = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[role=switch]')!;
+const trashOf = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')!;
 
 describe('Home (banners de toda la tienda)', () => {
-  it('el formulario pide solo los campos de la ubicación elegida', async () => {
-    const { fixture, el, choose } = await setup();
-    (el.querySelector('button.btn-primary') as HTMLButtonElement).click();
-    await fixture.whenStable();
-
-    await choose('placement', 'menu_card');
-    expect(ids(el)).toEqual(expect.arrayContaining(['menu', 'title', 'href', 'img', 'alt']));
-    expect(ids(el)).not.toContain('cta');
-    expect(ids(el)).not.toContain('subtitle');
-
-    await choose('placement', 'mosaic');
-    await choose('slot', 'lens_type:toric');
-    expect(ids(el)).toEqual(expect.arrayContaining(['slot', 'img', 'alt']));
-    expect(ids(el)).not.toContain('title');
-    expect(ids(el)).not.toContain('href');
-    // Los tipos de lente se nombran con la etiqueta del catálogo.
-    expect(el.querySelector('#slot option[value="lens_type:toric"]')?.textContent).toBe('Para astigmatismo');
-
-    await choose('slot', 'reorder');
-    expect(ids(el)).toEqual(expect.arrayContaining(['title', 'subtitle']));
-    expect(ids(el)).not.toContain('img');
+  it('el alta y la edición son rutas; las secciones pasan su ubicación por query params', async () => {
+    const { el } = await setup([promo]);
+    expect(el.querySelector('a[href="/home/banners/nuevo"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/home/banners/p1/editar"]')?.getAttribute('aria-label')).toBe('Editar Envío gratis');
+    expect(el.querySelector('a[href^="/home/banners/nuevo?"][href*="placement=menu_card"][href*="menu=frame"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/home/banners/nuevo?placement=promise"]')).not.toBeNull();
+    expect(el.querySelector('form#banner')).toBeNull();
   });
 
-  it('las promesas eligen ícono con vista previa y avisan junto a "entrega"', async () => {
-    const { fixture, el, choose } = await setup();
-    (el.querySelector('button.btn-primary') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    await choose('placement', 'promise');
-    const radios = el.querySelectorAll<HTMLInputElement>('fieldset input[type=radio]');
-    expect(radios.length).toBe(6);
-    expect(el.querySelectorAll('fieldset app-promise-icon svg').length).toBe(6);
-    expect(el.textContent).not.toContain('promesas de entrega que la tienda cumple');
-    const delivery = [...radios].find((r) => r.value === 'delivery')!;
-    delivery.click();
-    await fixture.whenStable();
-    expect(el.querySelector('#icon-warning')?.textContent).toContain('Usa este ícono solo con promesas de entrega que la tienda cumple');
+  it('muestra quién creó y quién modificó; sin correo dice "Sin registro"', async () => {
+    const { el } = await setup([promo]);
+    const row = el.querySelector('[aria-labelledby="g-promo_bar"] tbody tr')!.textContent!;
+    expect(row).toContain('ana@example.com');
+    expect(row).toContain('Sin registro');
   });
 
-  it('el hero elige entre imagen e ilustración', async () => {
-    const { fixture, el, choose } = await setup();
-    (el.querySelector('button.btn-primary') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    await choose('placement', 'hero');
-    expect(ids(el)).toContain('img');
-    const art = [...el.querySelectorAll<HTMLInputElement>('input[type=radio]')].find((r) => r.value === 'art')!;
-    art.click();
-    await fixture.whenStable();
-    expect(ids(el)).toContain('art');
-    expect(ids(el)).not.toContain('img');
+  it('una celda vacía del mosaico abre el alta con su celda', async () => {
+    const { el, settle } = await setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    (el.querySelector('[aria-label="Agregar foto a Para astigmatismo"]') as HTMLButtonElement).click();
+    await settle();
+    expect(navigate).toHaveBeenCalledWith(['/home/banners/nuevo'], { queryParams: { placement: 'mosaic', slot: 'lens_type:toric' } });
+  });
+
+  it('el interruptor pide confirmación y desactiva solo con PATCH active', async () => {
+    const adminSetHomeBannerActive = vi.fn(() => of({ ...promo, active: false }));
+    const { el, ask, settle } = await setup([promo], { adminSetHomeBannerActive });
+    expect(switchOf(el).getAttribute('aria-checked')).toBe('true');
+    expect(switchOf(el).getAttribute('aria-label')).toBe('Activo: Envío gratis');
+    switchOf(el).click();
+    await settle();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Desactivar el banner?', danger: true }));
+    expect(adminSetHomeBannerActive).toHaveBeenCalledWith('p1', { active: false });
+    expect(switchOf(el).getAttribute('aria-checked')).toBe('false');
+    expect(el.querySelector('[role=status]')?.textContent).toContain('Se desactivó «Envío gratis».');
+  });
+
+  it('si se cancela la confirmación no llama a la API', async () => {
+    const adminSetHomeBannerActive = vi.fn();
+    const adminDeleteHomeBanner = vi.fn();
+    const { el, settle } = await setup([promo], { adminSetHomeBannerActive, adminDeleteHomeBanner }, false);
+    switchOf(el).click();
+    trashOf(el).click();
+    await settle();
+    expect(adminSetHomeBannerActive).not.toHaveBeenCalled();
+    expect(adminDeleteHomeBanner).not.toHaveBeenCalled();
+  });
+
+  it('el bote confirma, elimina y quita la fila', async () => {
+    const adminDeleteHomeBanner = vi.fn(() => of(null));
+    const { el, ask, settle } = await setup([promo], { adminDeleteHomeBanner });
+    expect(trashOf(el).getAttribute('aria-label')).toBe('Eliminar Envío gratis');
+    trashOf(el).click();
+    await settle();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: '¿Eliminar el banner?', danger: true }));
+    expect(adminDeleteHomeBanner).toHaveBeenCalledWith('p1');
+    expect(el.textContent).not.toContain('ana@example.com');
+    expect(el.querySelector('[role=status]')?.textContent).toContain('Se eliminó «Envío gratis».');
+  });
+
+  it('si ya estaba eliminado (404), quita la fila igual', async () => {
+    const adminDeleteHomeBanner = () => throwError(() => new HttpErrorResponse({ status: 404 }));
+    const { el, settle } = await setup([promo], { adminDeleteHomeBanner });
+    trashOf(el).click();
+    await settle();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    expect(el.querySelector('a[href="/home/banners/p1/editar"]')).toBeNull();
+  });
+
+  it('un 409 al activar una celda del mosaico se muestra como error', async () => {
+    const cell = banner('m1', { placement: 'mosaic', slot: 'reorder', title: 'Repite', active: false });
+    const adminSetHomeBannerActive = () =>
+      throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Conflicto', detail: 'ya hay otro banner activo en la celda reorder' } }));
+    const { el, settle } = await setup([cell], { adminSetHomeBannerActive });
+    switchOf(el).click();
+    await settle();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('ya hay otro banner activo');
+    expect(switchOf(el).getAttribute('aria-checked')).toBe('false');
   });
 
   it('el mosaico muestra los 7 slots con su foto vigente o el aviso del bloque de color', async () => {
