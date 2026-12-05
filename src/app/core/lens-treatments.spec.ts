@@ -5,6 +5,7 @@ import { emptyTreatmentForm, toggleVision, TREATMENT_VISIONS, treatmentFormFrom,
 const treatment: AdminLensTreatment = {
   id: 't1', name: 'Antirreflejante', slug: 'antirreflejante', description: null, icon: 'anti_reflective', badge: 'Más vendido',
   price_cents: 50000, vision_types: ['none', 'single_vision'], position: 0, active: true,
+  created_at: '2026-12-01T16:00:00Z', created_by_email: null, updated_at: null, updated_by_email: null,
 };
 
 describe('lens-treatments', () => {

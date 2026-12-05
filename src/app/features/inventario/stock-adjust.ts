@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, Injector, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -65,6 +66,8 @@ export class StockAdjust {
   /** Nueva existencia tras un ajuste exitoso. */
   readonly adjusted = output<number>();
   readonly closed = output<void>();
+  /** La variante ya no existe (se eliminó mientras el panel estaba abierto): la página recarga su lista. */
+  readonly gone = output<void>();
 
   private readonly api = inject(DefaultService);
 
@@ -125,7 +128,12 @@ export class StockAdjust {
       this.note.set('');
       if (this.showHistory()) await this.loadHistory();
     } catch (e) {
-      this.error.set(problemMessage(e, t('stock.saveFailed')));
+      if (e instanceof HttpErrorResponse && e.status === 404) {
+        this.error.set(t('stock.gone'));
+        this.gone.emit();
+      } else {
+        this.error.set(problemMessage(e, t('stock.saveFailed')));
+      }
     } finally {
       this.busy.set(false);
     }

@@ -61,7 +61,12 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
 
 1. **El admin salió de `lentes-web`.** Se eliminaron `app/admin` y la revisión de recetas de la tienda. La tienda solo tiene cliente final.
 2. **Existencia visible como `stock`, `reserved` y disponible.** `reserved` es lo apartado por pedidos sin pagar (15 min); el panel lo muestra pero no se edita.
-3. **Retirar = `active=false`**, no borrar. Preserva historial de pedidos (`order_items` referencia variantes).
+3. **Desactivar o eliminar, nunca borrar filas.** Cada CRUD (productos, variantes, marcas, banners, paquetes,
+   tratamientos y valores de catálogo) tiene un interruptor Activo/Inactivo para el día a día y un bote para eliminar,
+   los dos con confirmación. Eliminar es lógico en la API (`is_deleted`, migraciones 0024–0030): el registro deja de
+   verse en el panel y en la tienda, pero los pedidos y reportes lo conservan. Alta y edición van en rutas propias
+   (`/<área>/nuevo`, `/<área>/:id/editar`) y la tabla muestra quién creó y quién modificó (`AuditInfo`); reordenar no
+   cuenta como modificación.
 4. **CSV todo o nada:** si una fila falla no se aplica nada y se muestran los errores por fila. Un archivo, máx. 5 MB / 5,000 filas.
 5. **Slug automático** a partir del nombre al crear; al editar no cambia (rompería URLs e indexación).
 6. **Estados de pedido (A2):** el panel ofrece paid→preparing|cancelled, preparing→shipped|cancelled, shipped→delivered (`core/order-flow.ts`, con pruebas).
@@ -83,14 +88,22 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
     El mosaico se ve como una cuadrícula que imita el home, con la foto vigente de cada celda o el aviso "Sin foto: se muestra un bloque de color";
     no se reordena porque cada celda tiene un solo banner vigente (un segundo vigente responde `409` y se muestra su mensaje).
     Las promesas eligen un ícono de un conjunto cerrado con vista previa; junto a "Entrega" se avisa que solo se use con promesas que la tienda cumple (`docs/BRAND.md` de `lentes-web`).
+    El alta y la edición tienen su ruta (`/home/banners/nuevo`, `/home/banners/:id/editar`); el alta desde una sección o celda llega con
+    `?placement=…&menu=…` o `?placement=mosaic&slot=…`. Cada tabla tiene interruptor de activo, "Creado por"/"Modificado por" y bote, ambos con
+    confirmación. Eliminar es lógico en la API (`is_deleted`): el banner desaparece del panel y de la tienda y su imagen se conserva en R2.
 16. **Catálogos (A7, SPEC 16).** Etiquetas, orden y visibilidad salen de `GET /v1/admin/catalogs`, que el panel pide una vez por sesión (`core/catalogs.ts`, `CatalogStore`)
     y la pantalla Catálogos mantiene al día; el i18n del panel ya no tiene etiquetas de atributos. Tipo de lente y reemplazo no admiten valores nuevos.
-    Se ordena con botones, como las imágenes. "Borrar" solo aparece en valores sin uso que no son de sistema; si la API responde `409`, se muestra su mensaje.
+    Se ordena con botones, como las imágenes. Alta y edición van en rutas propias (`/catalogos/:catalog/nuevo`, `/catalogos/:catalog/:code/editar`);
+    el catálogo elegido vive en `?catalogo=`, así que al volver (o recargar) sigue seleccionado. La tabla trae "Creado por" / "Modificado por",
+    un interruptor Activo (confirma y envía `PATCH` con solo `active`) y el bote de eliminar, que solo aparece en valores sin uso que no son
+    de sistema; si la API responde `409`, se muestra su mensaje. Eliminar es lógico en la API y el código no se puede reutilizar.
     Un color nuevo exige muestra (`#rrggbb` o `conic-gradient` de 2 a 12 colores). En los formularios, un valor oculto no se ofrece para altas;
     al editar un producto que ya lo tiene aparece como "(oculto)" y se conserva.
 17. **Micas (A8, SPEC 17).** La pantalla tiene dos pestañas. "Necesidades visuales" son los paquetes: admiten "Solo armazón" (`frame_only`)
     y una etiqueta opcional (máx. 24, p. ej. "Comprar en set"); si requiere receta lo decide la API (solo visión sencilla y progresiva).
-    "Tratamientos" se crean, editan, ordenan con botones y se desactivan con "Activo"; **no se borran** porque los pedidos los citan.
+    "Tratamientos" se crean y editan en `/micas/tratamientos/nuevo` y `/micas/tratamientos/:id/editar` (al volver, `/micas?pestana=tratamientos`),
+    se ordenan con botones, se activan o desactivan con el interruptor y se eliminan (lógico) con el bote, siempre con confirmación; la tabla muestra
+    "Creado por" y "Modificado por". Los pedidos conservan el tratamiento eliminado; en un carrito queda como no disponible.
     Cada uno pide nombre (máx. 60), slug, descripción opcional (máx. 160), ícono de un conjunto cerrado, etiqueta opcional, precio extra
     y al menos una necesidad (Sin graduación, Visión sencilla, Visión progresiva; nunca "Solo armazón"). Validación en `core/lens-treatments.ts`, con pruebas.
     Las etiquetas de necesidad son las de la tienda: "Solo armazón", "Sin graduación", "Visión sencilla", "Visión progresiva".

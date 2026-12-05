@@ -26,7 +26,7 @@ import { ReturnFocus } from '../../shared/focus';
     <!-- El ajuste se abre arriba de la lista para no perderlo de vista en listas largas. -->
     @if (selected(); as v) {
       <div class="mb-6 max-w-3xl">
-        <app-stock-adjust [variantId]="v.variant_id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted($event)" (closed)="closeAdjust()" />
+        <app-stock-adjust [variantId]="v.variant_id" [sku]="v.sku" [stock]="v.stock" (adjusted)="onAdjusted($event)" (gone)="load()" (closed)="closeAdjust()" />
       </div>
     }
     <div class="panel overflow-x-auto">
@@ -97,7 +97,8 @@ export default class Inventario implements OnInit {
     await this.load();
   }
 
-  private async load() {
+  /** También al ajustar una variante que se eliminó mientras tanto: sale de la lista. */
+  protected async load() {
     try {
       this.items.set((await firstValueFrom(this.api.adminListLowStock({ threshold: this.threshold() }))).items);
       this.error.set(null);

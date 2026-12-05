@@ -5,12 +5,11 @@
  * API de la tienda en línea de lentes de contacto. Fuente de verdad del contrato con lentes-web.
  * OpenAPI spec version: 0.1.0
  */
+import type { AuditInfo } from './auditInfo';
 import type { CatalogEntry } from './catalogEntry';
 
-export type CatalogValue = CatalogEntry & {
+export type CatalogValue = CatalogEntry & AuditInfo & {
   position: number;
-  /** `false`: oculto en filtros, facetas y opciones para asignaciones nuevas. */
-  active: boolean;
   /** `true`: no se puede borrar. */
   system: boolean;
   /** Productos que lo usan, activos o no. Un color cuenta armazones, no variantes. */

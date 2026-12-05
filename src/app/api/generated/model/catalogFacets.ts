@@ -10,6 +10,7 @@ import type { CatalogFacetsValues } from './catalogFacetsValues';
 
 export interface CatalogFacets {
   total: number;
+  /** Solo marcas activas; los productos de una marca inactiva cuentan en total y en los demás valores. */
   brands: CatalogFacetsBrandsItem[];
   /** @nullable */
   min_price_cents: number | null;

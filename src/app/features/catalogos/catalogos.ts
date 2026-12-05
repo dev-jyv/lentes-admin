@@ -1,35 +1,40 @@
-import { Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
-import { form, FormField, maxLength, readonly, required } from '@angular/forms/signals';
+import { Component, computed, inject, Injector, input, linkedSignal, OnInit, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import { CatalogKind } from '../../api/generated/model';
 import type { CatalogValue } from '../../api/generated/model';
-import {
-  CATALOG_KINDS, catalogCode, MAX_CATALOG_LABEL, CatalogStore, catalogValueInput, catalogValuePatch, isFixedCatalog, normalizeSwatch,
-  type CatalogValueForm,
-} from '../../core/catalogs';
+import { auditWho } from '../../core/audit';
+import { CATALOG_KINDS, CatalogStore, isFixedCatalog } from '../../core/catalogs';
+import { formatDateTime } from '../../core/format';
 import { move } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
-import { revealErrors } from '../../core/form-errors';
-import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender, ReturnFocus } from '../../shared/focus';
+import { ActiveSwitch } from '../../shared/active-switch';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { ReturnFocus } from '../../shared/focus';
 
-const KIND_LABEL: Record<CatalogKind, string> = t('catalogos.kinds', { returnObjects: true });
+export const KIND_LABEL: Record<CatalogKind, string> = t('catalogos.kinds', { returnObjects: true });
 
-const empty = (): CatalogValueForm => ({ label: '', code: '', swatch: '' });
+/** El catálogo de `?catalogo=` (o de la ruta del formulario), si es uno de los 9. */
+export const toKind = (value: string | null | undefined): CatalogKind | null =>
+  CATALOG_KINDS.find((k) => k === value) ?? null;
 
-/** Un valor se puede borrar solo si no es de sistema y ningún producto lo usa; si no, se oculta. */
+/** Un valor se puede eliminar solo si no es de sistema y ningún producto lo usa; si no, se desactiva. */
 export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_count ?? 0) === 0;
+
+const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5l1-12.5M9 7V4.5h6V7';
 
 @Component({
   selector: 'app-catalogos',
-  imports: [FormField, FieldFeedback, TPipe],
+  imports: [RouterLink, TPipe, ActiveSwitch],
   template: `
     <div class="page-head mb-2 lg:mb-3">
       <h1 class="page-title">{{ 'nav.catalogos' | t }}</h1>
       @if (!fixed()) {
-        <button type="button" class="btn btn-primary" (click)="startCreate()">{{ 'catalogos.new' | t }}</button>
+        <a class="btn btn-primary" [routerLink]="['/catalogos', kind(), 'nuevo']">{{ 'catalogos.new' | t }}</a>
       }
     </div>
     <p class="mb-5 max-w-3xl text-sm text-muted-foreground">{{ 'catalogos.hint' | t }}</p>
@@ -40,88 +45,75 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
       }
     </div>
 
-    @if (editing()) {
-      <section class="panel-raised mb-6 max-w-3xl p-5" aria-labelledby="vtitle">
-        <h2 #formTitle id="vtitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingCode() ? ('catalogos.edit' | t) : ('catalogos.new' | t) }} · {{ kindLabel() }}</h2>
-        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
-        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
-          <div>
-            <label for="vlabel" class="field-label">{{ 'catalogos.label' | t }}</label>
-            <input id="vlabel" class="field w-full" [formField]="model.label" (input)="autoCode()" />
-          </div>
-          <div>
-            <label for="vcode" class="field-label">{{ 'catalogos.code' | t }}</label>
-            <input id="vcode" class="field optic w-full" aria-describedby="vcode-hint" [formField]="model.code" (input)="codeTouched = true" />
-            <p id="vcode-hint" class="field-hint">{{ editingCode() ? ('catalogos.codeLocked' | t) : ('catalogos.codeHint' | t) }}</p>
-          </div>
-          @if (isColor()) {
-            <div class="sm:col-span-2">
-              <label for="vswatch" class="field-label">{{ 'catalogos.swatch' | t }}</label>
-              <div class="flex flex-wrap items-center gap-3">
-                <span class="size-10 shrink-0 rounded-full border border-border" [style.background]="preview()" role="img" [attr.aria-label]="'catalogos.swatchPreview' | t"></span>
-                <input id="vswatch" class="field optic min-w-0 flex-1" aria-describedby="vswatch-hint" placeholder="#1a1a1a" [formField]="model.swatch" />
-                <label class="btn btn-secondary">
-                  <input type="color" class="size-5 cursor-pointer border-0 bg-transparent p-0" [value]="pickerValue()" (input)="pickColor($event)" />
-                  {{ 'catalogos.pickColor' | t }}
-                </label>
-              </div>
-              <p id="vswatch-hint" class="field-hint">{{ 'catalogos.swatchHint' | t }}</p>
-            </div>
-          }
-          @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="form-actions sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
-          </div>
-        </form>
-      </section>
-    }
+    <!-- Resultado de guardar, activar, desactivar o eliminar: se anuncia sin mover el foco. -->
+    <p role="status" [class]="notice() ? 'alert-ok mb-4' : 'sr-only'">{{ notice() }}</p>
 
     <section [attr.aria-labelledby]="'k-' + kind()">
       <h2 [id]="'k-' + kind()" class="mb-1 text-lg">{{ kindLabel() }}</h2>
       <p class="mb-3 max-w-3xl text-sm text-muted-foreground">{{ fixed() ? ('catalogos.fixedHint' | t) : ('catalogos.openHint' | t) }}</p>
       @if (loadError()) { <p role="alert" class="alert-error mb-4">{{ loadError() }}</p> }
-      @if (rowError()) { <p role="alert" class="alert-error mb-4">{{ rowError() }}</p> }
+      @if (actionError()) { <p role="alert" class="alert-error mb-4">{{ actionError() }}</p> }
       <div class="panel overflow-x-auto">
         <table class="data-table stack">
           <thead>
             <tr>
               <th scope="col">{{ 'catalogos.labelColumn' | t }}</th>
-              <th scope="col">{{ 'catalogos.code' | t }}</th>
               <th scope="col" class="text-right">{{ 'catalogos.products' | t }}</th>
+              <th scope="col">{{ 'audit.createdCol' | t }}</th>
+              <th scope="col">{{ 'audit.updatedCol' | t }}</th>
               <th scope="col">{{ 'common.status' | t }}</th>
-              <th scope="col"><span class="sr-only">{{ 'common.edit' | t }}</span></th>
+              <th scope="col"><span class="sr-only">{{ 'common.actions' | t }}</span></th>
             </tr>
           </thead>
           <tbody>
             @for (v of values(); track v.code; let i = $index) {
               <tr>
-                <td class="font-medium">
+                <td class="min-w-40 font-medium">
                   <span class="inline-flex items-center gap-2">
                     @if (v.swatch) { <span class="size-4 shrink-0 rounded-full border border-border" [style.background]="v.swatch" aria-hidden="true"></span> }
                     {{ v.label }}
                   </span>
+                  <span class="optic block text-xs font-normal text-muted-foreground">{{ v.code }}</span>
                 </td>
-                <td class="optic text-muted-foreground" [attr.data-label]="'catalogos.code' | t">{{ v.code }}</td>
                 <td class="text-right tabular-nums" [attr.data-label]="'catalogos.products' | t">{{ v.product_count ?? 0 }}</td>
+                <td [attr.data-label]="'audit.createdCol' | t">
+                  <span>
+                    <span class="block">{{ local(v.created_by_email) }}<wbr />{{ domain(v.created_by_email) }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ when(v.created_at) }}</span>
+                  </span>
+                </td>
+                <td [attr.data-label]="'audit.updatedCol' | t">
+                  @if (v.updated_at) {
+                    <span>
+                      <span class="block">{{ local(v.updated_by_email) }}<wbr />{{ domain(v.updated_by_email) }}</span>
+                      <span class="block text-xs text-muted-foreground">{{ when(v.updated_at) }}</span>
+                    </span>
+                  } @else { — }
+                </td>
                 <td [attr.data-label]="'common.status' | t">
-                  <span class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                    <span class="pill"><span class="size-1.5 rounded-full" [class]="v.active ? 'bg-good' : 'bg-muted-foreground'" aria-hidden="true"></span>{{ v.active ? ('catalogos.visible' | t) : ('catalogos.hidden' | t) }}</span>
+                  <span class="inline-flex flex-wrap items-center gap-1.5">
+                    <app-active-switch [checked]="v.active" [label]="'catalogos.activeLabel' | t: { label: v.label }"
+                      [disabled]="pending() === v.code" (toggle)="toggleActive(v)" />
                     @if (v.system) { <span class="pill bg-secondary">{{ 'catalogos.system' | t }}</span> }
                   </span>
                 </td>
-                <td class="actions">
-                  <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveUp' | t: { name: v.label }" [disabled]="i === 0 || busy()" (click)="shift(i, -1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
-                  <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveDown' | t: { name: v.label }" [disabled]="i === values().length - 1 || busy()" (click)="shift(i, 1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-                  <button type="button" class="link" [attr.aria-label]="'catalogos.editLabel' | t: { label: v.label }" (click)="startEdit(v)">{{ 'common.edit' | t }}</button>
-                  <button type="button" class="link" [disabled]="busy()" [attr.aria-label]="(v.active ? 'catalogos.hideLabel' : 'catalogos.showLabel') | t: { label: v.label }" (click)="toggle(v)">{{ v.active ? ('catalogos.hide' | t) : ('catalogos.show' | t) }}</button>
+                <td class="actions space-x-1.5!">
+                  <button type="button" class="btn btn-secondary btn-icon align-middle" [attr.aria-label]="'micas.moveUp' | t: { name: v.label }" [disabled]="i === 0 || pending() !== null" (click)="shift(i, -1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+                  <button type="button" class="btn btn-secondary btn-icon align-middle" [attr.aria-label]="'micas.moveDown' | t: { name: v.label }" [disabled]="i === values().length - 1 || pending() !== null" (click)="shift(i, 1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+                  <a class="link ml-1.5 align-middle" [routerLink]="['/catalogos', kind(), v.code, 'editar']" [attr.aria-label]="'catalogos.editLabel' | t: { label: v.label }">{{ 'common.edit' | t }}</a>
                   @if (deletable(v)) {
-                    <button type="button" class="link" [disabled]="busy()" [attr.aria-label]="'catalogos.deleteLabel' | t: { label: v.label }" (click)="remove(v)">{{ 'homeAdmin.delete' | t }}</button>
+                    <button type="button" class="btn btn-ghost btn-icon align-middle text-destructive hover:text-destructive"
+                      [attr.aria-label]="'catalogos.deleteLabel' | t: { label: v.label }" [disabled]="pending() === v.code" (click)="remove(v)">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="trash" /></svg>
+                    </button>
+                  } @else {
+                    <!-- Sin bote (en uso o de sistema): el hueco mantiene alineados Editar y las flechas. -->
+                    <span class="inline-block size-8 align-middle" aria-hidden="true"></span>
                   }
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="empty">{{ 'catalogos.empty' | t }}</td></tr>
+              <tr><td colspan="6" class="empty">{{ 'catalogos.empty' | t }}</td></tr>
             }
           </tbody>
         </table>
@@ -131,152 +123,125 @@ export const canDelete = (v: CatalogValue): boolean => !v.system && (v.product_c
 })
 export default class Catalogos implements OnInit {
   private readonly api = inject(DefaultService);
-  private readonly injector = inject(Injector);
-  private readonly returnFocus = new ReturnFocus(this.injector);
-  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(ConfirmDialog);
+  private readonly returnFocus = new ReturnFocus(inject(Injector));
   private readonly store = inject(CatalogStore);
 
+  /** ?catalogo= (withComponentInputBinding): el formulario vuelve con el catálogo que se estaba viendo. */
+  readonly catalogo = input<string>();
   protected readonly kinds = CATALOG_KINDS.map((value) => ({ value, label: KIND_LABEL[value] }));
-  protected readonly kind = signal<CatalogKind>(CatalogKind.frame_shape);
+  protected readonly kind = linkedSignal<CatalogKind>(() => toKind(this.catalogo()) ?? CatalogKind.frame_shape);
   protected readonly kindLabel = computed(() => KIND_LABEL[this.kind()]);
   protected readonly fixed = computed(() => isFixedCatalog(this.kind()));
-  protected readonly isColor = computed(() => this.kind() === CatalogKind.frame_color);
   protected readonly values = computed(() => this.store.values(this.kind()));
   protected readonly deletable = canDelete;
 
-  protected readonly editing = signal(false);
-  protected readonly editingCode = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly rowError = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  protected codeTouched = false;
+  protected readonly actionError = signal<string | null>(null);
+  /** Mensaje tras guardar (llega del formulario en el estado de la navegación) o tras una acción. */
+  protected readonly notice = signal<string | null>(
+    (inject(Location).getState() as { notice?: string } | null)?.notice ?? null,
+  );
+  /** Código con una petición en curso (o '*' al reordenar): sus controles quedan deshabilitados. */
+  protected readonly pending = signal<string | null>(null);
+  protected readonly when = formatDateTime;
+  protected readonly trash = TRASH;
 
-  private readonly state = signal<CatalogValueForm>(empty());
-  protected readonly model = form(this.state, (f) => {
-    required(f.label);
-    maxLength(f.label, MAX_CATALOG_LABEL);
-    maxLength(f.code, 40);
-    // El código no cambia después de creado (SPEC 16, punto 6).
-    readonly(f.code, () => this.editingCode() !== null);
-  });
-  protected readonly preview = computed(() => normalizeSwatch(this.state().swatch) ?? 'transparent');
-  /** El selector nativo solo entiende #rrggbb: con un degradado muestra su primer color. */
-  protected readonly pickerValue = computed(() => /#[0-9a-f]{6}/i.exec(this.state().swatch)?.[0].toLowerCase() ?? '#000000');
+  /** Correo partido antes de la @ (con <wbr>) para que las columnas de auditoría no ensanchen la tabla. */
+  protected local(email: string | null): string {
+    const at = email?.indexOf('@') ?? -1;
+    return at > 0 ? email!.slice(0, at) : auditWho(email);
+  }
+  protected domain(email: string | null): string {
+    const at = email?.indexOf('@') ?? -1;
+    return at > 0 ? email!.slice(at) : '';
+  }
 
   async ngOnInit() {
     // Siempre se pide de nuevo: los conteos de uso cambian al editar productos.
     if (!(await this.store.load(true))) this.loadError.set(this.store.error());
   }
 
+  /** Cambia de catálogo y lo deja en la URL, para que Atrás y la recarga vuelvan al mismo. */
   protected select(kind: CatalogKind) {
     this.kind.set(kind);
-    this.editing.set(false);
-    this.rowError.set(null);
+    this.actionError.set(null);
+    this.notice.set(null);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { catalogo: kind }, replaceUrl: true });
   }
 
-  protected startCreate() {
-    this.editingCode.set(null);
-    this.codeTouched = false;
-    this.state.set(empty());
-    this.error.set(null);
-    this.model().reset();
+  protected async toggleActive(v: CatalogValue) {
+    if (this.pending()) return;
+    const kind = this.kind();
+    const activate = !v.active;
+    const key = activate ? 'activate' : 'deactivate';
     this.returnFocus.remember();
-    this.editing.set(true);
-    focusAfterRender(this.injector, this.formTitle);
-  }
-
-  protected startEdit(v: CatalogValue) {
-    this.editingCode.set(v.code);
-    this.codeTouched = true;
-    this.state.set({ label: v.label, code: v.code, swatch: v.swatch ?? '' });
-    this.error.set(null);
-    this.model().reset();
-    this.returnFocus.remember();
-    this.editing.set(true);
-    focusAfterRender(this.injector, this.formTitle);
-  }
-
-  protected autoCode() {
-    if (!this.codeTouched && !this.editingCode()) this.state.update((s) => ({ ...s, code: catalogCode(s.label) }));
-  }
-
-  protected pickColor(event: Event) {
-    const value = (event.target as HTMLInputElement).value;
-    this.state.update((s) => ({ ...s, swatch: value }));
-  }
-
-  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
-  protected close() {
-    this.editing.set(false);
-    this.returnFocus.restore();
-  }
-
-  protected async save(event: Event) {
-    event.preventDefault();
-    if (this.busy()) return;
-    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
-    const kind = this.kind();
-    const code = this.editingCode();
-    const s = this.state();
-    const body = code ? catalogValuePatch(kind, s) : catalogValueInput(kind, s);
-    if (typeof body === 'string') return this.error.set(body);
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const request = code
-        ? this.api.adminUpdateCatalogValue(kind, code, body)
-        : this.api.adminCreateCatalogValue(kind, { ...body, label: body.label ?? s.label.trim() });
-      const saved = await firstValueFrom(request);
-      this.store.upsert(kind, saved);
-      this.close();
-    } catch (e) {
-      this.error.set(problemMessage(e, t('catalogos.saveFailed')));
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected async toggle(v: CatalogValue) {
-    const kind = this.kind();
-    this.busy.set(true);
-    this.rowError.set(null);
-    try {
-      this.store.upsert(kind, await firstValueFrom(this.api.adminUpdateCatalogValue(kind, v.code, { active: !v.active })));
-    } catch (e) {
-      this.rowError.set(problemMessage(e, t('catalogos.updateFailed')));
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected async shift(index: number, dir: -1 | 1) {
-    const kind = this.kind();
-    const codes = move(this.values(), index, dir).map((v) => v.code);
-    this.busy.set(true);
-    this.rowError.set(null);
-    try {
-      this.store.setKind(kind, (await firstValueFrom(this.api.adminReorderCatalog(kind, { codes }))).items);
-    } catch (e) {
-      this.rowError.set(problemMessage(e, t('common.reorderFailed')));
-    } finally {
-      this.busy.set(false);
-    }
+    const ok = await this.confirm.ask({
+      title: t(`catalogos.${key}Title`),
+      message: t(`catalogos.${key}Message`, { label: v.label }),
+      confirmLabel: t(`catalogos.${key}`),
+      danger: !activate,
+    });
+    if (!ok) return;
+    // Un PATCH con solo `active` es el interruptor (equivale a ActiveInput en los demás recursos).
+    await this.run(v.code, t(`catalogos.${key}Failed`), async () => {
+      this.store.upsert(kind, await firstValueFrom(this.api.adminUpdateCatalogValue(kind, v.code, { active: activate })));
+      this.notice.set(t(`catalogos.${key}d`, { label: v.label }));
+    });
   }
 
   protected async remove(v: CatalogValue) {
-    if (!confirm(t('catalogos.confirmDelete', { label: v.label }))) return;
+    if (this.pending()) return;
     const kind = this.kind();
-    this.busy.set(true);
-    this.rowError.set(null);
-    try {
-      await firstValueFrom(this.api.adminDeleteCatalogValue(kind, v.code));
+    this.returnFocus.remember();
+    const ok = await this.confirm.ask({
+      title: t('catalogos.deleteTitle'),
+      message: t('catalogos.deleteMessage', { label: v.label, code: v.code }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    await this.run(v.code, t('catalogos.deleteFailed'), async () => {
+      try {
+        await firstValueFrom(this.api.adminDeleteCatalogValue(kind, v.code));
+      } catch (e) {
+        // Otra persona ya lo eliminó: el resultado es el mismo. Un 409 (de sistema o en uso) trae su mensaje.
+        if (!(e instanceof HttpErrorResponse && e.status === 404)) throw e;
+      }
       this.store.remove(kind, v.code);
+      this.notice.set(t('catalogos.deleted', { label: v.label }));
+    });
+  }
+
+  protected async shift(index: number, dir: -1 | 1) {
+    if (this.pending()) return;
+    const kind = this.kind();
+    const codes = move(this.values(), index, dir).map((v) => v.code);
+    this.pending.set('*');
+    this.actionError.set(null);
+    try {
+      this.store.setKind(kind, (await firstValueFrom(this.api.adminReorderCatalog(kind, { codes }))).items);
     } catch (e) {
-      // 409: es de sistema o lo usa algún producto; la API dice cuántos ("Lo usan N productos: ocúltalo en su lugar").
-      this.rowError.set(problemMessage(e, t('catalogos.deleteFailed')));
+      this.actionError.set(problemMessage(e, t('common.reorderFailed')));
     } finally {
-      this.busy.set(false);
+      this.pending.set(null);
+    }
+  }
+
+  /** Corre una acción sobre una fila con sus controles deshabilitados y devuelve el foco (al H1 si la fila ya no está). */
+  private async run(code: string, failed: string, action: () => Promise<void>) {
+    this.pending.set(code);
+    this.actionError.set(null);
+    this.notice.set(null);
+    try {
+      await action();
+    } catch (e) {
+      this.actionError.set(problemMessage(e, failed));
+    } finally {
+      this.pending.set(null);
+      this.returnFocus.restore();
     }
   }
 }

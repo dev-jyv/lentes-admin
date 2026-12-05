@@ -386,6 +386,29 @@
   .pill {
     @apply inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium whitespace-nowrap;
   }
+  /* Interruptor Activo/Inactivo (role="switch"): pista de 44×24 y el estado también en texto. */
+  .switch-row {
+    @apply inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full text-xs font-medium whitespace-nowrap disabled:cursor-wait disabled:opacity-60;
+  }
+  .switch {
+    @apply relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-input bg-muted transition-colors duration-150;
+  }
+  .switch-thumb {
+    @apply ml-0.5 size-4.5 rounded-full bg-card shadow-[0_1px_2px_rgb(10_37_64/0.25)] transition-transform duration-150 ease-out-soft;
+  }
+  .switch-row[aria-checked='true'] .switch {
+    @apply border-good bg-good;
+  }
+  .switch-row[aria-checked='true'] .switch-thumb {
+    @apply translate-x-5;
+  }
+  /* Ventana de confirmación (<dialog> modal). */
+  .confirm-dialog {
+    @apply m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-6 text-foreground shadow-lift;
+  }
+  .confirm-dialog::backdrop {
+    background: rgb(10 37 64 / 0.45);
+  }
   .data-table {
     @apply w-full text-sm;
   }

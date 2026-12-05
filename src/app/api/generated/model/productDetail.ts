@@ -11,6 +11,7 @@ import type { LensTreatment } from './lensTreatment';
 import type { Product } from './product';
 import type { ProductImage } from './productImage';
 import type { ProductOptions } from './productOptions';
+import type { Variant } from './variant';
 
 export type ProductDetail = Product & ({
   /** Paquetes de micas activos; vacío en lentes de contacto o con la venta de armazones desactivada. */
@@ -26,4 +27,6 @@ export type ProductDetail = Product & ({
   options: ProductOptions;
   /** Colores a la venta del armazón; vacío en lentes de contacto. */
   frame_variants: FrameVariant[];
+  /** Presentaciones a la venta de una solución (hoy una por producto); vacío en las demás categorías. Se agregan al carrito con `POST /v1/cart/items` y `eye = both`, sin receta. */
+  solution_variants: Variant[];
 });
