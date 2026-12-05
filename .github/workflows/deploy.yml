@@ -1,0 +1,39 @@
+name: deploy
+
+# Despliega el admin al Worker `lentes-admin` cada vez que algo llega a `main` (al mergear un PR), igual que
+# Railway con lentes-api. También se puede lanzar a mano desde la pestaña Actions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un deploy a la vez y en orden: si se mergean dos PRs seguidos, el segundo espera al primero.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # El environment permite exigir aprobación o limitar a `main` desde Settings → Environments.
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # No se publica nada que no pase las pruebas.
+      - run: pnpm test
+      # `pnpm run deploy` (no `pnpm deploy`, que es un comando propio de pnpm): ng build + wrangler deploy.
+      - run: pnpm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
