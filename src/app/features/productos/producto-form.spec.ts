@@ -28,7 +28,7 @@ async function setup(catalogs: Catalogs, product: AdminProduct | null = null, ap
       {
         provide: DefaultService,
         useValue: {
-          listBrands: () => of({ items: [] }),
+          adminListBrands: () => of({ items: [] }),
           adminGetProduct: () => of(product),
           adminListCatalogs: () => of(catalogs),
           ...api,
@@ -42,6 +42,10 @@ async function setup(catalogs: Catalogs, product: AdminProduct | null = null, ap
   for (let i = 0; i < 5; i++) await fixture.whenStable();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
+
+const adminBrand = (id: string, name: string, active: boolean) => ({
+  id, name, slug: name.toLowerCase(), active, created_at: '2026-12-01T16:00:00Z', created_by_email: null, updated_at: null, updated_by_email: null,
+});
 
 const optionTexts = (el: HTMLElement, id: string) =>
   [...el.querySelectorAll<HTMLOptionElement>(`#${id} option`)].map((o) => o.textContent?.trim());
@@ -115,8 +119,8 @@ describe('ProductoForm (armazón)', () => {
 
   it('al guardar vuelve a /productos con el aviso', async () => {
     const adminCreateProduct = vi.fn(() => of(lux));
-    const listBrands = () => of({ items: [{ id: 'b1', name: 'B', slug: 'b' }] });
-    const { fixture, el } = await setup(testCatalogs(), null, { adminCreateProduct, listBrands });
+    const adminListBrands = () => of({ items: [adminBrand('b1', 'B', true)] });
+    const { fixture, el } = await setup(testCatalogs(), null, { adminCreateProduct, adminListBrands });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const brand = el.querySelector('#brand') as HTMLSelectElement;
     brand.value = 'b1';
@@ -131,5 +135,20 @@ describe('ProductoForm (armazón)', () => {
     expect(el.querySelector('[role=alert]')?.textContent ?? null).toBeNull();
     expect(adminCreateProduct).toHaveBeenCalledWith(expect.objectContaining({ brand_id: 'b1', name: 'Lux', slug: 'lux' }));
     expect(navigate).toHaveBeenCalledWith(['/productos'], { state: { notice: 'Se guardó «Lux».' } });
+  });
+});
+
+describe('ProductoForm (marca)', () => {
+  const brands = () => of({ items: [adminBrand('b1', 'B', false), adminBrand('b2', 'Activa', true), adminBrand('b3', 'Otra inactiva', false)] });
+
+  it('al crear solo ofrece marcas activas', async () => {
+    const { el } = await setup(testCatalogs(), null, { adminListBrands: brands });
+    expect(optionTexts(el, 'brand')).toEqual(['Elegir…', 'Activa']);
+  });
+
+  it('al editar conserva la marca inactiva del producto, marcada "(inactiva)"', async () => {
+    const { el } = await setup(testCatalogs(), lux, { adminListBrands: brands });
+    expect(optionTexts(el, 'brand')).toEqual(['Elegir…', 'B (inactiva)', 'Activa']);
+    expect((el.querySelector('#brand') as HTMLSelectElement).value).toBe('b1');
   });
 });
