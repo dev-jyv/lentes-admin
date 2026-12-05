@@ -1,9 +1,9 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoEditarProducto, productRow } from '../fixtures';
 
-// BASE_URL es producción: el PUT se simula siempre y nunca llega a la API real.
-// 401: no se tocan /v1/auth/*, así que la sesión guardada (storageState) no se invalida.
+// El PUT se simula siempre y nunca llega a la API.
+// 401: no se tocan /v1/auth/*, así que la sesión del navegador no se invalida.
 const cases: { name: string; status: number | 'abort'; body?: object; message: string }[] = [
   {
     name: '400 con detail',
@@ -24,7 +24,7 @@ const cases: { name: string; status: number | 'abort'; body?: object; message: s
 
 test.describe('Edición', () => {
   for (const c of cases) {
-    test(`Errores de la API al editar: ${c.name}`, async ({ page }) => {
+    test(`Errores de la API al editar: ${c.name}`, async ({ page, e2eProducts }) => {
       const cors = {
         'access-control-allow-origin': '*',
         'access-control-allow-headers': '*',
@@ -47,32 +47,24 @@ test.describe('Edición', () => {
         });
       });
 
-      await gotoProductos(page);
-      const rows = page.locator('tbody tr');
-      await expect(rows.first()).toBeVisible();
+      const product = await e2eProducts.create();
 
-      // Primera fila E2E- o, si no hay, la primera (no se escribe nada).
-      const texts = (await rows.allInnerTexts()).map((t) => t.trim());
-      const found = texts.findIndex((t) => t.startsWith('E2E-'));
-      const index = found === -1 ? 0 : found;
-      const rowTextBefore = texts[index];
-
-      // 1. Abrir "Editar" y guardar.
-      await rows.nth(index).getByRole('button', { name: 'Editar' }).click();
-      const form = page.getByRole('region', { name: 'Editar producto' });
-      await expect(form).toBeVisible();
+      // 1. Abrir la edición, cambiar el nombre y guardar.
+      await gotoEditarProducto(page, product);
+      const form = page.locator('form');
+      await form.getByRole('textbox', { name: 'Nombre' }).fill(`${product.name} cambiado`);
       await form.getByRole('button', { name: 'Guardar' }).click();
 
-      // Esperado: alerta con el mensaje exacto, 1 PUT, formulario abierto y "Guardar" habilitado.
+      // Esperado: alerta con el mensaje exacto, 1 PUT, se queda en el formulario y "Guardar" habilitado.
       await expect(form.getByRole('alert')).toHaveText(c.message);
       expect(puts).toBe(1);
-      await expect(form).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/productos/${product.id}/editar$`));
       await expect(form.getByRole('button', { name: 'Guardar' })).toBeEnabled();
-      expect((await rows.nth(index).innerText()).trim()).toBe(rowTextBefore);
 
-      // Cerrar con "Cancelar".
-      await form.getByRole('button', { name: 'Cancelar' }).click();
-      await expect(form).toBeHidden();
+      // Volver con "Cancelar": el producto conserva su nombre.
+      await form.getByRole('link', { name: 'Cancelar' }).click();
+      await expect(page).toHaveURL(/\/productos$/);
+      await expect(productRow(page, product.name)).toBeVisible();
     });
   }
 });

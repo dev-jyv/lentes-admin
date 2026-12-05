@@ -1,10 +1,10 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoProductos, productRow } from '../fixtures';
 
 test.describe('Edición', () => {
-  test('Cancelar la edición', async ({ page }) => {
-    // Salvaguarda (producción): contar y abortar cualquier PUT de edición.
+  test('Cancelar la edición', async ({ page, e2eProducts }) => {
+    // Salvaguarda: contar y abortar cualquier PUT de edición.
     let puts = 0;
     await page.route('**/v1/admin/products/*', async (route) => {
       if (route.request().method() === 'PUT') {
@@ -15,31 +15,24 @@ test.describe('Edición', () => {
       }
     });
 
-    await gotoProductos(page);
-    const filas = page.locator('tbody tr');
-    await expect(filas.first()).toBeVisible();
+    const product = await e2eProducts.create({ description: 'Descripción original E2E' });
 
-    // Primera fila "E2E-"; si no hay, la primera fila.
-    const e2e = filas.filter({ hasText: /^\s*E2E-/ });
-    const fila = (await e2e.count()) > 0 ? e2e.first() : filas.first();
+    await gotoProductos(page);
+    const fila = productRow(page, product.name);
+    await expect(fila).toBeVisible();
     const textoFila = (await fila.innerText()).replace(/\s+/g, ' ');
 
-    const form = page.getByRole('region', { name: 'Editar producto' });
+    const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
     const slug = form.getByRole('textbox', { name: 'Slug' });
     const marca = form.getByRole('combobox', { name: 'Marca' });
     const descripcion = form.getByRole('textbox', { name: 'Descripción' });
     const activo = form.getByRole('checkbox', { name: 'Activo (visible en la tienda)' });
-    const ancho = form.getByRole('spinbutton', { name: 'Ancho de lente (mm)' });
-    const piezas = form.getByRole('spinbutton', { name: /Piezas por caja/ });
+    const piezas = form.getByRole('spinbutton', { name: 'Piezas por caja' });
 
     // 1. "Editar", leer originales, cambiar campos y pulsar "Cancelar".
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
-    await expect(nombre).toHaveValue(/.+/);
-
-    const medida = (await ancho.count()) > 0 ? ancho : piezas;
-    await expect(medida).toHaveValue(/.+/);
+    await fila.getByRole('link', { name: 'Editar' }).click();
+    await expect(nombre).toHaveValue(product.name);
 
     const orig = {
       nombre: await nombre.inputValue(),
@@ -47,15 +40,14 @@ test.describe('Edición', () => {
       marca: await marca.inputValue(),
       descripcion: await descripcion.inputValue(),
       activo: await activo.isChecked(),
-      medida: await medida.inputValue(),
+      piezas: await piezas.inputValue(),
     };
 
     // Elegir otra marca distinta de la actual.
     const otraMarca = await marca
       .locator('option:not([disabled])')
       .evaluateAll(
-        (opts, actual) =>
-          (opts as HTMLOptionElement[]).find((o) => o.value && o.value !== actual)?.value ?? null,
+        (opts, actual) => (opts as HTMLOptionElement[]).find((o) => o.value && o.value !== actual)?.value ?? null,
         orig.marca,
       );
 
@@ -64,18 +56,19 @@ test.describe('Edición', () => {
     if (otraMarca) await marca.selectOption(otraMarca);
     await descripcion.fill('E2E-Descripción temporal');
     await activo.setChecked(!orig.activo);
-    await medida.fill(orig.medida === '9' ? '8' : '9');
+    await piezas.fill(orig.piezas === '9' ? '8' : '9');
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
 
-    // Esperado: formulario cerrado, fila igual y nada enviado.
-    await expect(form).toBeHidden();
+    // Esperado: vuelve a la lista sin aviso de guardado, la fila igual y nada enviado.
+    await expect(page).toHaveURL(/\/productos$/);
+    await expect(fila).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('');
     expect((await fila.innerText()).replace(/\s+/g, ' ')).toBe(textoFila);
     expect(puts).toBe(0);
 
     // 2. Reabrir "Editar" en la misma fila: valores originales.
-    await fila.getByRole('button', { name: 'Editar' }).click();
-    await expect(form).toBeVisible();
+    await fila.getByRole('link', { name: 'Editar' }).click();
     await expect(nombre).toHaveValue(orig.nombre);
     await expect(slug).toHaveValue(orig.slug);
     await expect(marca).toHaveValue(orig.marca);
@@ -85,10 +78,10 @@ test.describe('Edición', () => {
     } else {
       await expect(activo).not.toBeChecked();
     }
-    await expect(medida).toHaveValue(orig.medida);
+    await expect(piezas).toHaveValue(orig.piezas);
 
-    await form.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form).toBeHidden();
+    await form.getByRole('link', { name: 'Cancelar' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
     expect(puts).toBe(0);
   });
 });

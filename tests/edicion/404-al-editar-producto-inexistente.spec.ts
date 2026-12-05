@@ -1,8 +1,8 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
-import { test, expect, gotoProductos } from '../fixtures';
+import { test, expect, gotoEditarProducto } from '../fixtures';
 
-// BASE_URL es producción: el PUT se simula siempre y nunca llega a la API real.
+// El PUT se simula con 404 (el producto desaparece mientras se edita): nunca llega a la API.
 const cases: { name: string; body: string; message: string }[] = [
   {
     name: 'problem+json con detail',
@@ -18,7 +18,7 @@ const cases: { name: string; body: string; message: string }[] = [
 
 test.describe('Edición', () => {
   for (const c of cases) {
-    test(`404 al editar (producto inexistente): ${c.name}`, async ({ page }) => {
+    test(`404 al editar (producto inexistente): ${c.name}`, async ({ page, e2eProducts }) => {
       const cors = {
         'access-control-allow-origin': '*',
         'access-control-allow-headers': '*',
@@ -40,31 +40,33 @@ test.describe('Edición', () => {
         });
       });
 
-      await gotoProductos(page);
-      const rows = page.locator('tbody tr');
-      await expect(rows.first()).toBeVisible();
+      const product = await e2eProducts.create();
 
-      // Primera fila E2E- o, si no hay, la primera (no se escribe nada).
-      const texts = (await rows.allInnerTexts()).map((t) => t.trim());
-      const found = texts.findIndex((t) => t.startsWith('E2E-'));
-      const index = found === -1 ? 0 : found;
-      const rowTextBefore = texts[index];
-
-      // 1. "Editar" y guardar.
-      await rows.nth(index).getByRole('button', { name: 'Editar' }).click();
-      const form = page.getByRole('region', { name: 'Editar producto' });
-      await expect(form).toBeVisible();
+      // 1. Abrir su edición y guardar.
+      await gotoEditarProducto(page, product);
+      const form = page.locator('form');
       await form.getByRole('button', { name: 'Guardar' }).click();
 
-      // Esperado: alerta con el detail (o el fallback) y el formulario sigue abierto.
+      // Esperado: alerta con el detail (o el fallback) y se queda en el formulario.
       await expect(form.getByRole('alert')).toHaveText(c.message);
       expect(puts).toBe(1);
-      await expect(form).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/productos/${product.id}/editar$`));
       await expect(form.getByRole('button', { name: 'Guardar' })).toBeEnabled();
-      expect((await rows.nth(index).innerText()).trim()).toBe(rowTextBefore);
 
-      await form.getByRole('button', { name: 'Cancelar' }).click();
-      await expect(form).toBeHidden();
+      await form.getByRole('link', { name: 'Cancelar' }).click();
+      await expect(page).toHaveURL(/\/productos$/);
     });
   }
+
+  test('404 al abrir la edición de un id que no existe', async ({ page }) => {
+    // Un UUID válido que no corresponde a ningún producto: GET /v1/admin/products/{id} responde 404.
+    await page.goto('/productos/00000000-0000-4000-8000-00000000e2e0/editar');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar producto' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('No se encontró el producto: no existe o ya fue eliminado.');
+    await expect(page.locator('form')).toHaveCount(0);
+
+    await page.getByRole('link', { name: '← Productos' }).click();
+    await expect(page).toHaveURL(/\/productos$/);
+  });
 });
