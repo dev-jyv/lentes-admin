@@ -5,9 +5,10 @@
  * API de la tienda en línea de lentes de contacto. Fuente de verdad del contrato con lentes-web.
  * OpenAPI spec version: 0.1.0
  */
+import type { AuditInfo } from './auditInfo';
 import type { LensPackage } from './lensPackage';
 
-export type AdminLensPackage = LensPackage & {
+export type AdminLensPackage = LensPackage & AuditInfo & {
   position: number;
   active: boolean;
 };
