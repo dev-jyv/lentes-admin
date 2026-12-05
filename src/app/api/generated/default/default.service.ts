@@ -2100,6 +2100,7 @@ export class DefaultService {
 /**
  * `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
  * `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
+ * `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
  * La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
  * @summary Ajusta la existencia de una variante con motivo
  */
@@ -3456,7 +3457,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Variantes de un producto, incluidas las inactivas (404 si el producto no existe o está eliminado)
+ * @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado)
  */
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientBodyOptions): Observable<TData>;
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -3527,7 +3528,114 @@ export class DefaultService {
     );
   }
 /**
- * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false)
+ * @summary Una variante (404 si no existe, está eliminada o su producto está eliminado)
+ */
+ adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetVariant<TData = AdminVariant>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Activa o desactiva una variante sin tocar sus demás datos
+ */
+ adminSetVariantActive<TData = AdminVariant>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetVariantActive<TData = AdminVariant>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetVariantActive<TData = AdminVariant>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetVariantActive<TData = AdminVariant>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/variants/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/variants/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/variants/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan. Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas apartadas por pedidos sin pagar. No se puede deshacer desde la API.
+ * @summary Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)
+ */
+ adminDeleteVariant<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminDeleteVariant<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminDeleteVariant<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminDeleteVariant<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/admin/variants/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada)
  */
  adminUpdateVariant<TData = AdminVariant>(id: string,
     variantInput: VariantInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3569,7 +3677,8 @@ export class DefaultService {
 /**
  * Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
  * Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
- * Una variante con `on_demand=true` debe llevar `stock=0`.
+ * Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
+ * revive: esa fila falla.
  * El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
  * @summary Carga masiva de variantes por CSV (upsert por sku, todo o nada)
  */
@@ -3697,5 +3806,8 @@ export type AdminDeleteProductClientResult = NonNullable<void>
 export type AdminUpdateProductClientResult = NonNullable<AdminProduct>
 export type AdminListVariantsClientResult = NonNullable<AdminListVariants200>
 export type AdminCreateVariantClientResult = NonNullable<AdminVariant>
+export type AdminGetVariantClientResult = NonNullable<AdminVariant>
+export type AdminSetVariantActiveClientResult = NonNullable<AdminVariant>
+export type AdminDeleteVariantClientResult = NonNullable<void>
 export type AdminUpdateVariantClientResult = NonNullable<AdminVariant>
 export type AdminImportVariantsClientResult = NonNullable<AdminImportVariants200>

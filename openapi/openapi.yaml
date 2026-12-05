@@ -1227,6 +1227,7 @@ paths:
       description: |
         `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
         `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
+        `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
         La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
       security:
         - bearerAuth: [admin]
@@ -2071,7 +2072,7 @@ paths:
   /v1/admin/variants:
     get:
       operationId: adminListVariants
-      summary: Variantes de un producto, incluidas las inactivas (404 si el producto no existe o está eliminado)
+      summary: Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado)
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2116,9 +2117,64 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/variants/{id}:
+    get:
+      operationId: adminGetVariant
+      summary: Una variante (404 si no existe, está eliminada o su producto está eliminado)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Variante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminVariant" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetVariantActive
+      summary: Activa o desactiva una variante sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Variante actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminVariant" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteVariant
+      summary: "Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)"
+      description: >-
+        La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan.
+        Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas
+        apartadas por pedidos sin pagar. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Variante eliminada
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateVariant
-      summary: "Reemplaza una variante (el producto no cambia; para retirarla, active=false)"
+      summary: "Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada)"
       security:
         - bearerAuth: [admin]
       parameters:
@@ -2147,7 +2203,8 @@ paths:
       description: |
         Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
         Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
-        Una variante con `on_demand=true` debe llevar `stock=0`.
+        Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
+        revive: esa fila falla.
         El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
       security:
         - bearerAuth: [admin]
@@ -2918,6 +2975,7 @@ components:
     AdminVariant:
       allOf:
         - $ref: "#/components/schemas/Variant"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [product_id, stock, reserved, active]
           properties:

@@ -106,7 +106,8 @@
     "noHistory": "Sin ajustes registrados.",
     "historyFailed": "No se pudo cargar el historial.",
     "done": "Listo. Existencia: {{stock}}.",
-    "saveFailed": "No se pudo registrar el ajuste."
+    "saveFailed": "No se pudo registrar el ajuste.",
+    "gone": "La variante ya no existe: se eliminó. La lista se actualizó."
   },
   "images": {
     "badType": "{{name}}: usa JPG, PNG o WebP.",
@@ -530,10 +531,9 @@
       "baseCurve": "CB",
       "diameter": "Diám"
     },
-    "adjustStock": "Ajustar existencia",
     "empty": "Este producto aún no tiene variantes.",
     "loadFailed": "No se pudieron cargar las variantes.",
-    "saveFailed": "No se pudo guardar (¿SKU o combinación repetida?).",
+    "saveFailed": "No se pudo guardar la variante (¿SKU o combinación repetida?).",
     "fileTooLarge": "El archivo pesa más de 5 MB.",
     "importFailed": "El archivo no es válido. No se aplicó ningún cambio.",
     "activeForSale": "Activa (a la venta)",
@@ -541,8 +541,6 @@
     "importing": "Importando…",
     "import": "Importar",
     "rowError": "Fila {{row}}: {{message}}",
-    "active": "Activa",
-    "inactive": "Inactiva",
     "importDone": "Listo: {{created}} creadas, {{updated}} actualizadas.",
     "sections": {
       "rx": "Graduación",
@@ -550,7 +548,34 @@
       "sale": "Precio y existencia"
     },
     "listPriceHint": "Opcional. Se muestra tachado junto al precio.",
-    "useAdjustHint": "Para cambiar la existencia usa «Ajustar existencia» en la tabla; así queda registro."
+    "useAdjustHint": "Para cambiar la existencia usa «Ajustar existencia» en la tabla; así queda registro.",
+    "back": "← Variantes",
+    "skuHint": "Un SKU no se puede reutilizar, ni siquiera el de una variante eliminada.",
+    "rx": "Graduación",
+    "adjustLabel": "Ajustar existencia de {{sku}}",
+    "editLabel": "Editar {{sku}}",
+    "notFound": "No se encontró la variante: no existe o ya fue eliminada.",
+    "productNotFound": "No se encontró el producto: no existe o ya fue eliminado.",
+    "loadOneFailed": "No se pudo cargar la variante.",
+    "saved": "Se guardó «{{sku}}».",
+    "activeLabel": "Activa: {{sku}}",
+    "activate": "Activar",
+    "deactivate": "Desactivar",
+    "activateTitle": "¿Activar la variante?",
+    "deactivateTitle": "¿Desactivar la variante?",
+    "activateMessage": "«{{sku}}» volverá a estar a la venta.",
+    "deactivateMessage": "«{{sku}}» dejará de venderse en la tienda. Puedes volver a activarla cuando quieras.",
+    "activated": "Se activó «{{sku}}».",
+    "deactivated": "Se desactivó «{{sku}}».",
+    "activateFailed": "No se pudo activar la variante.",
+    "deactivateFailed": "No se pudo desactivar la variante.",
+    "deleteLabel": "Eliminar {{sku}}",
+    "deleteTitle": "¿Eliminar la variante?",
+    "deleteMessage": "«{{sku}}» dejará de verse en el panel, en la tienda y en el inventario. Los pedidos que ya la incluyen y su historial de existencia no cambian, y su SKU no se podrá reutilizar. No se puede deshacer.",
+    "deleted": "Se eliminó «{{sku}}».",
+    "deleteFailed": "No se pudo eliminar la variante.",
+    "reservedCount_one": "{{count}} apartada",
+    "reservedCount_other": "{{count}} apartadas"
   },
   "homeAdmin": {
     "editBanner": "Editar banner",

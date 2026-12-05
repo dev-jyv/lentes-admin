@@ -25,6 +25,8 @@ export const routes: Routes = [
       { path: 'productos/nuevo', title: 'productos.new', loadComponent: () => import('./features/productos/producto-form') },
       { path: 'productos/:productId/editar', title: 'productos.edit', loadComponent: () => import('./features/productos/producto-form') },
       { path: 'productos/:productId/variantes', title: 'meta.titles.variantes', loadComponent: () => import('./features/variantes/variantes') },
+      { path: 'productos/:productId/variantes/nueva', title: 'variantes.new', loadComponent: () => import('./features/variantes/variante-form') },
+      { path: 'productos/:productId/variantes/:variantId/editar', title: 'variantes.edit', loadComponent: () => import('./features/variantes/variante-form') },
     ],
   },
   { path: '**', redirectTo: '' },
