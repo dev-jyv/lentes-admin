@@ -106,6 +106,9 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
                       [attr.aria-label]="'catalogos.deleteLabel' | t: { label: v.label }" [disabled]="pending() === v.code" (click)="remove(v)">
                       <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="trash" /></svg>
                     </button>
+                  } @else {
+                    <!-- Sin bote (en uso o de sistema): el hueco mantiene alineados Editar y las flechas. -->
+                    <span class="inline-block size-8 align-middle" aria-hidden="true"></span>
                   }
                 </td>
               </tr>

@@ -61,7 +61,12 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
 
 1. **El admin salió de `lentes-web`.** Se eliminaron `app/admin` y la revisión de recetas de la tienda. La tienda solo tiene cliente final.
 2. **Existencia visible como `stock`, `reserved` y disponible.** `reserved` es lo apartado por pedidos sin pagar (15 min); el panel lo muestra pero no se edita.
-3. **Retirar = `active=false`**, no borrar. Preserva historial de pedidos (`order_items` referencia variantes).
+3. **Desactivar o eliminar, nunca borrar filas.** Cada CRUD (productos, variantes, marcas, banners, paquetes,
+   tratamientos y valores de catálogo) tiene un interruptor Activo/Inactivo para el día a día y un bote para eliminar,
+   los dos con confirmación. Eliminar es lógico en la API (`is_deleted`, migraciones 0024–0030): el registro deja de
+   verse en el panel y en la tienda, pero los pedidos y reportes lo conservan. Alta y edición van en rutas propias
+   (`/<área>/nuevo`, `/<área>/:id/editar`) y la tabla muestra quién creó y quién modificó (`AuditInfo`); reordenar no
+   cuenta como modificación.
 4. **CSV todo o nada:** si una fila falla no se aplica nada y se muestran los errores por fila. Un archivo, máx. 5 MB / 5,000 filas.
 5. **Slug automático** a partir del nombre al crear; al editar no cambia (rompería URLs e indexación).
 6. **Estados de pedido (A2):** el panel ofrece paid→preparing|cancelled, preparing→shipped|cancelled, shipped→delivered (`core/order-flow.ts`, con pruebas).
