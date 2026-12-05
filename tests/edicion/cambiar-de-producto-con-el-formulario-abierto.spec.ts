@@ -8,8 +8,7 @@ import { test, expect, gotoProductos, productRow } from '../fixtures';
 // La pantalla debe cargar A y descartar lo que se escribió en B; y de una edición a "Nuevo producto",
 // mostrar el formulario vacío.
 test.describe('Edición', () => {
-  // BUG: al saltar con el historial de /productos/B/editar a /productos/A/editar se carga A y se descartan los cambios de B — el router reutiliza ProductoForm (misma ruta, otro :productId) y ngOnInit no vuelve a correr: la URL es la de A pero el formulario sigue con los datos (y cambios) de B, y "Guardar" manda PUT /v1/admin/products/{A} con los datos de B (sobrescribe A).
-  test.skip('Cambiar de producto con el formulario abierto', async ({ page, e2eProducts }) => {
+  test('Cambiar de producto con el formulario abierto', async ({ page, e2eProducts }) => {
     // Salvaguarda: contar y abortar cualquier PUT/POST de producto.
     let puts = 0;
     let posts = 0;

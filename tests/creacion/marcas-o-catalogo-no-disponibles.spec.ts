@@ -7,7 +7,7 @@ import { test, expect, gotoProductos, type Page } from '../fixtures';
 // producto-form.ts carga en paralelo GET /v1/admin/brands, GET /v1/admin/catalogs (CatalogStore) y, al
 // editar, el producto. Sin marcas o sin catálogo no hay con qué llenar el formulario: la página muestra
 // la alerta en lugar del formulario.
-// - Marcas con error: el catch del Promise.all muestra problemMessage(e, 'productos.loadFailed').
+// - Marcas con error: el catch del Promise.all muestra problemMessage(e, 'productos.formLoadFailed').
 // - Catálogos con error: CatalogStore.load() no lanza; el formulario muestra catalogs.error() ('catalogos.loadFailed').
 const cors = {
   'access-control-allow-origin': '*',
@@ -37,12 +37,12 @@ test.describe('Creación', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Nuevo producto' })).toBeVisible();
 
     // Alerta de carga y sin formulario: no se puede crear un producto sin marca.
-    await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar los productos.');
+    await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar las marcas para el formulario. Recarga la página para intentarlo de nuevo.');
     await expect(page.locator('form')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Guardar' })).toHaveCount(0);
     test.info().annotations.push({
       type: 'observado',
-      description: 'Sin marcas (500) la página de alta muestra "No se pudieron cargar los productos." y no pinta el formulario.',
+      description: 'Sin marcas (500) la página de alta dice que no se pudieron cargar las marcas y no pinta el formulario.',
     });
 
     // La salida sigue disponible.
