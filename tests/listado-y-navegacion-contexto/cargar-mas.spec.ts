@@ -1,4 +1,4 @@
-// spec: specs/plan.md
+// spec: specs/productos-crud.md
 // seed: tests/seed.spec.ts
 
 import { test, expect, gotoProductos } from '../fixtures';
@@ -23,6 +23,11 @@ const producto = (n: number) => ({
   visibility_tint: null,
   package_note: null,
   active: true,
+  // Auditoría (AuditInfo, obligatoria en el contrato).
+  created_at: '2026-01-01T12:00:00Z',
+  created_by_email: 'e2e@example.com',
+  updated_at: null,
+  updated_by_email: null,
 });
 
 test.describe('Listado y navegación (contexto)', () => {
