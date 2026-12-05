@@ -1,24 +1,20 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
-import { form, FormField, required } from '@angular/forms/signals';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Location } from '@angular/common';
+import { Component, computed, inject, Injector, OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import { BannerPlacement, HeroArt, ProductCategory, PromiseIcon } from '../../api/generated/model';
 import type { AdminHomeBanner, AdminProduct, Product } from '../../api/generated/model';
-import {
-  bannerBody, bannerFields, bannerFormFrom, emptyBannerForm, HERO_ARTS, MAX_MENU_CARDS, MAX_PROMISES, MOSAIC_SLOTS,
-  PROMISE_ICONS, REORDER_SLOT, reorderWithin, type BannerForm,
-} from '../../core/banner-form';
+import { MAX_MENU_CARDS, MAX_PROMISES, MOSAIC_SLOTS, REORDER_SLOT, reorderWithin } from '../../core/banner-form';
 import { shownBannerIds } from '../../core/banner-status';
 import { CatalogStore } from '../../core/catalogs';
 import { CATEGORY_LABEL, toOptions } from '../../core/frame-labels';
-import { IMAGE_TYPES, ImageType, move, validateImage } from '../../core/images';
+import { move } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
-import { revealErrors } from '../../core/form-errors';
-import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender, ReturnFocus } from '../../shared/focus';
-import { PromiseIconView } from '../../shared/promise-icon';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { ReturnFocus } from '../../shared/focus';
 import { BannerTable } from './banner-table';
 import { MosaicGrid, type MosaicCell } from './mosaic-grid';
 
@@ -36,145 +32,23 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
 
 @Component({
   selector: 'app-home-content',
-  imports: [FormField, FieldFeedback, TPipe, BannerTable, MosaicGrid, PromiseIconView],
+  imports: [RouterLink, TPipe, BannerTable, MosaicGrid],
   template: `
     <div class="page-head">
       <h1 class="page-title">{{ 'nav.home' | t }}</h1>
-      <button type="button" class="btn btn-primary" (click)="startCreate()">{{ 'homeAdmin.newBanner' | t }}</button>
+      <a routerLink="/home/banners/nuevo" class="btn btn-primary">{{ 'homeAdmin.newBanner' | t }}</a>
     </div>
 
-    @if (editing()) {
-      <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="btitle">
-        <h2 #formTitle id="btitle" tabindex="-1" class="mb-1 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('homeAdmin.editBanner' | t) : ('homeAdmin.newBanner' | t) }}</h2>
-        <p class="text-sm text-muted-foreground">{{ 'homeAdmin.honesty' | t }}</p>
-        <p class="field-hint mt-1 mb-5">{{ 'forms.requiredNote' | t }}</p>
-        <form class="grid gap-4 sm:grid-cols-2" novalidate (submit)="save($event)">
-          <div>
-            <label for="placement" class="field-label">{{ 'homeAdmin.placement' | t }}</label>
-            <select id="placement" class="field w-full" [formField]="model.placement">
-              @for (o of placements; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-            </select>
-          </div>
-          @if (fields().menu) {
-            <div>
-              <label for="menu" class="field-label">{{ 'homeAdmin.menu' | t }}</label>
-              <select id="menu" class="field w-full" [formField]="model.menu">
-                <option value="">{{ 'common.choose' | t }}</option>
-                @for (o of categories; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-              </select>
-            </div>
-          }
-          @if (fields().slot) {
-            <div>
-              <label for="slot" class="field-label">{{ 'homeAdmin.slot' | t }}</label>
-              <select id="slot" class="field w-full" [formField]="model.slot">
-                <option value="">{{ 'common.choose' | t }}</option>
-                @for (o of slots(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-              </select>
-              @if (state().slot && state().slot !== reorderSlot) {
-                <p class="field-hint">{{ 'homeAdmin.slotPhotoHint' | t }}</p>
-              }
-              @if (state().slot === reorderSlot) {
-                <p class="field-hint">{{ 'homeAdmin.slotReorderHint' | t }}</p>
-              }
-            </div>
-          }
-          @if (fields().icon) {
-            <fieldset class="sm:col-span-2" aria-describedby="icon-warning">
-              <legend class="field-label">{{ 'homeAdmin.icon' | t }}</legend>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                @for (o of icons; track o.value) {
-                  <label class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-input px-3 text-sm has-checked:border-primary has-checked:bg-accent">
-                    <input type="radio" [value]="o.value" [formField]="model.icon" />
-                    <app-promise-icon class="size-5 text-primary" [icon]="o.value" />
-                    {{ o.label }}
-                  </label>
-                }
-              </div>
-              @if (state().icon === 'delivery') {
-                <p id="icon-warning" class="mt-2 rounded-lg bg-sun-soft px-3 py-2 text-sm text-foreground">{{ 'homeAdmin.deliveryWarning' | t }}</p>
-              }
-            </fieldset>
-          }
-          @if (fields().heroMode) {
-            <fieldset class="sm:col-span-2">
-              <legend class="field-label">{{ 'homeAdmin.heroMode' | t }}</legend>
-              <div class="flex flex-wrap gap-4 text-sm">
-                <label class="flex items-center gap-2"><input type="radio" value="image" [formField]="model.hero_mode" /> {{ 'homeAdmin.heroImage' | t }}</label>
-                <label class="flex items-center gap-2"><input type="radio" value="art" [formField]="model.hero_mode" /> {{ 'homeAdmin.heroArt' | t }}</label>
-              </div>
-            </fieldset>
-          }
-          @if (fields().art) {
-            <div>
-              <label for="art" class="field-label">{{ 'homeAdmin.art' | t }}</label>
-              <select id="art" class="field w-full" aria-describedby="art-hint" [formField]="model.art">
-                <option value="">{{ 'common.choose' | t }}</option>
-                @for (o of arts; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-              </select>
-              <p id="art-hint" class="field-hint">{{ 'homeAdmin.artHint' | t }}</p>
-            </div>
-          }
-          @if (fields().title) {
-            <div>
-              <label for="title" class="field-label">{{ 'homeAdmin.titleMax' | t: { max: fields().titleMax } }}</label>
-              <input id="title" class="field w-full" [formField]="model.title" />
-            </div>
-          }
-          @if (fields().subtitle) {
-            <div class="sm:col-span-2">
-              <label for="subtitle" class="field-label">{{ 'homeAdmin.subtitleMax' | t: { max: fields().subtitleMax } }}</label>
-              <input id="subtitle" class="field w-full" [formField]="model.subtitle" />
-            </div>
-          }
-          @if (fields().ctaLabel) {
-            <div>
-              <label for="cta" class="field-label">{{ fields().ctaLabel === 'optional' ? ('homeAdmin.ctaLabelOptional' | t) : ('homeAdmin.ctaLabel' | t) }}</label>
-              <input id="cta" class="field w-full" [formField]="model.cta_label" />
-            </div>
-          }
-          @if (fields().ctaHref) {
-            <div>
-              <label for="href" class="field-label">{{ fields().ctaHref === 'optional' ? ('homeAdmin.hrefOptional' | t) : ('homeAdmin.href' | t) }}</label>
-              <input id="href" class="field w-full" placeholder="/armazones" [formField]="model.cta_href" />
-            </div>
-          }
-          @if (fields().image) {
-            <div>
-              <label for="img" class="field-label">{{ 'homeAdmin.image' | t }}</label>
-              <input id="img" type="file" [accept]="accept" class="block" (change)="upload($event)" [disabled]="uploading()" />
-              @if (preview()) { <img [src]="preview()" [attr.alt]="'homeAdmin.previewAlt' | t" class="mt-2 h-24 rounded-lg object-cover" /> }
-            </div>
-            <div>
-              <label for="alt" class="field-label">{{ 'homeAdmin.imageAlt' | t }}</label>
-              <input id="alt" class="field w-full" [formField]="model.image_alt" />
-            </div>
-          }
-          <div>
-            <label for="starts" class="field-label">{{ 'homeAdmin.starts' | t }}</label>
-            <input id="starts" type="datetime-local" class="field w-full" [formField]="model.starts_at" />
-          </div>
-          <div>
-            <label for="ends" class="field-label">{{ 'homeAdmin.ends' | t }}</label>
-            <input id="ends" type="datetime-local" class="field w-full" [formField]="model.ends_at" />
-          </div>
-          <label class="check sm:col-span-2"><input type="checkbox" [formField]="model.active" /> {{ 'common.active' | t }}</label>
-          @if (error()) { <p role="alert" class="alert-error sm:col-span-2">{{ error() }}</p> }
-          <div class="form-actions sm:col-span-2">
-            <button type="submit" class="btn btn-primary" [disabled]="busy() || uploading()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
-          </div>
-        </form>
-      </section>
-    }
-
+    <!-- Resultado de guardar, activar, desactivar o eliminar: se anuncia sin mover el foco. -->
+    <p role="status" [class]="notice() ? 'alert-ok mb-4' : 'sr-only'">{{ notice() }}</p>
+    @if (actionError()) { <p role="alert" class="alert-error mb-4">{{ actionError() }}</p> }
     @if (loadError()) { <p role="alert" class="alert-error mb-4">{{ loadError() }}</p> }
 
     @for (group of groups(); track group.value) {
       <section class="mb-8" [attr.aria-labelledby]="'g-' + group.value">
         <h2 [id]="'g-' + group.value" class="mb-3 text-lg">{{ group.label }}</h2>
-        <app-banner-table [items]="group.items" [shown]="shown()" [detail]="heroDetail"
-          (edit)="startEdit($event)" (remove)="remove($event)" (shift)="shift(group.value, $event.index, $event.dir)" />
+        <app-banner-table [items]="group.items" [shown]="shown()" [pending]="pending()" [detail]="heroDetail"
+          (toggle)="toggleActive($event)" (remove)="remove($event)" (shift)="shift(group.value, $event.index, $event.dir)" />
       </section>
     }
 
@@ -186,9 +60,9 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
       <div class="space-y-4">
         @for (m of menus(); track m.value) {
           <div>
-            <app-banner-table [items]="m.items" [shown]="shown()" [caption]="m.label"
-              (edit)="startEdit($event)" (remove)="remove($event)" (shift)="shiftMenu(m.value, $event.index, $event.dir)" />
-            <button type="button" class="btn btn-secondary btn-sm mt-2" (click)="startCreate(placement.menu_card, { menu: m.value })">{{ 'homeAdmin.addCard' | t: { menu: m.label } }}</button>
+            <app-banner-table [items]="m.items" [shown]="shown()" [pending]="pending()" [caption]="m.label"
+              (toggle)="toggleActive($event)" (remove)="remove($event)" (shift)="shiftMenu(m.value, $event.index, $event.dir)" />
+            <a routerLink="/home/banners/nuevo" [queryParams]="{ placement: placement.menu_card, menu: m.value }" class="btn btn-secondary btn-sm mt-2">{{ 'homeAdmin.addCard' | t: { menu: m.label } }}</a>
           </div>
         }
       </div>
@@ -198,18 +72,18 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
       <h2 id="g-mosaic" class="mb-1 text-lg">{{ 'homeAdmin.sections.mosaic' | t }}</h2>
       <p class="mb-3 max-w-3xl text-sm text-muted-foreground">{{ 'homeAdmin.mosaicHint' | t }}</p>
       <div class="mb-4"><app-mosaic-grid [cells]="mosaicCells()" (pick)="pickCell($event)" /></div>
-      <app-banner-table [items]="mosaicItems()" [shown]="shown()" [reorderable]="false" [name]="mosaicName"
-        [caption]="'homeAdmin.mosaicAll' | t" (edit)="startEdit($event)" (remove)="remove($event)" />
+      <app-banner-table [items]="mosaicItems()" [shown]="shown()" [pending]="pending()" [reorderable]="false" [name]="mosaicName"
+        [caption]="'homeAdmin.mosaicAll' | t" (toggle)="toggleActive($event)" (remove)="remove($event)" />
     </section>
 
     <section class="mb-8" aria-labelledby="g-promise">
       <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h2 id="g-promise" class="text-lg">{{ 'homeAdmin.sections.promise' | t }}</h2>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="startCreate(placement.promise)">{{ 'homeAdmin.addPromise' | t }}</button>
+        <a routerLink="/home/banners/nuevo" [queryParams]="{ placement: placement.promise }" class="btn btn-secondary btn-sm">{{ 'homeAdmin.addPromise' | t }}</a>
       </div>
       <p class="mb-3 max-w-3xl text-sm text-muted-foreground">{{ 'homeAdmin.promiseHint' | t: { max: maxPromises } }}</p>
-      <app-banner-table [items]="promises()" [shown]="shown()" [detail]="iconDetail"
-        (edit)="startEdit($event)" (remove)="remove($event)" (shift)="shift(placement.promise, $event.index, $event.dir)" />
+      <app-banner-table [items]="promises()" [shown]="shown()" [pending]="pending()" [detail]="iconDetail"
+        (toggle)="toggleActive($event)" (remove)="remove($event)" (shift)="shift(placement.promise, $event.index, $event.dir)" />
     </section>
 
     <section class="max-w-3xl" aria-labelledby="ftitle">
@@ -260,32 +134,27 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
 })
 export default class HomeContent implements OnInit {
   private readonly api = inject(DefaultService);
-  private readonly http = inject(HttpClient);
-  private readonly injector = inject(Injector);
-  private readonly returnFocus = new ReturnFocus(this.injector);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmDialog);
+  private readonly returnFocus = new ReturnFocus(inject(Injector));
   private readonly catalogs = inject(CatalogStore);
-  private readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
 
   protected readonly banners = signal<AdminHomeBanner[]>([]);
-  protected readonly editing = signal(false);
-  protected readonly editingId = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly uploading = signal(false);
-  protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
-  private readonly imageKey = signal<string | null>(null);
-  protected readonly preview = signal<string | null>(null);
+  protected readonly actionError = signal<string | null>(null);
+  /** Mensaje tras guardar (llega de /home/banners/nuevo o /editar en el estado de la navegación) o tras una acción. */
+  protected readonly notice = signal<string | null>(
+    (inject(Location).getState() as { notice?: string } | null)?.notice ?? null,
+  );
+  /** Banner con una petición en curso: su interruptor y su botón de eliminar quedan deshabilitados. */
+  protected readonly pending = signal<string | null>(null);
 
-  protected readonly accept = IMAGE_TYPES.join(',');
   protected readonly maxFeatured = MAX_FEATURED;
   protected readonly maxMenuCards = MAX_MENU_CARDS;
   protected readonly maxPromises = MAX_PROMISES;
   protected readonly placement = BannerPlacement;
-  protected readonly reorderSlot = REORDER_SLOT;
-  protected readonly placements = toOptions(PLACEMENT_LABEL);
   protected readonly categories = toOptions(CATEGORY_LABEL);
-  protected readonly icons = PROMISE_ICONS.map((value) => ({ value, label: ICON_LABEL[value] }));
-  protected readonly arts = HERO_ARTS.map((value) => ({ value, label: ART_LABEL[value] }));
 
   /** Etiqueta de una celda: los tipos de lente usan la etiqueta del catálogo (SPEC 16). */
   protected readonly slotLabel = (slot: string | null | undefined): string => {
@@ -293,16 +162,6 @@ export default class HomeContent implements OnInit {
     if (slot.startsWith('lens_type:')) return this.catalogs.label('lens_type', slot.slice('lens_type:'.length));
     return SLOT_LABEL[slot] ?? slot;
   };
-  protected readonly slots = computed(() => {
-    this.catalogs.catalogs(); // se recalcula cuando llega el catálogo
-    return MOSAIC_SLOTS.map((value) => ({ value, label: this.slotLabel(value) }));
-  });
-
-  protected readonly state = signal<BannerForm>(emptyBannerForm());
-  protected readonly fields = computed(() => bannerFields(this.state()));
-  protected readonly model = form(this.state, (f) => {
-    required(f.title, { when: () => this.fields().title === 'required' });
-  });
 
   protected readonly shown = computed(() => shownBannerIds(this.banners()));
   private readonly sorted = computed(() => [...this.banners()].sort((a, b) => a.position - b.position));
@@ -356,86 +215,10 @@ export default class HomeContent implements OnInit {
     }
   }
 
-  /** Abre el formulario y lleva el foco a su título (las secciones de abajo también lo abren). */
-  private open() {
-    this.error.set(null);
-    this.model().reset();
-    this.returnFocus.remember();
-    this.editing.set(true);
-    focusAfterRender(this.injector, this.formTitle);
-  }
-
-  protected startCreate(placement: BannerPlacement = BannerPlacement.promo_bar, extra: Partial<BannerForm> = {}) {
-    this.editingId.set(null);
-    this.state.set(emptyBannerForm(placement, extra));
-    this.imageKey.set(null);
-    this.preview.set(null);
-    this.open();
-  }
-
-  protected startEdit(b: AdminHomeBanner) {
-    this.editingId.set(b.id);
-    this.state.set(bannerFormFrom(b));
-    this.imageKey.set(b.image_key ?? null);
-    this.preview.set(b.image_url ?? null);
-    this.open();
-  }
-
   /** Una celda del mosaico: edita su banner vigente o crea uno para ese slot. */
   protected pickCell(cell: MosaicCell) {
-    if (cell.banner) this.startEdit(cell.banner);
-    else this.startCreate(BannerPlacement.mosaic, { slot: cell.slot });
-  }
-
-  protected async upload(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    const invalid = validateImage(file);
-    if (invalid) return this.error.set(invalid);
-    this.uploading.set(true);
-    this.error.set(null);
-    try {
-      // 1) URL prefirmada  2) PUT directo a R2 (sin Bearer: no empieza con /v1)
-      const { upload_url, r2_key } = await firstValueFrom(
-        this.api.adminCreateBannerImageUploadUrl({ content_type: file.type as ImageType, size_bytes: file.size }),
-      );
-      await firstValueFrom(this.http.put(upload_url, file, { headers: { 'Content-Type': file.type } }));
-      this.imageKey.set(r2_key);
-      this.preview.set(URL.createObjectURL(file));
-    } catch (e) {
-      this.error.set(problemMessage(e, t('homeAdmin.uploadFailed')));
-    } finally {
-      this.uploading.set(false);
-    }
-  }
-
-  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
-  protected close() {
-    this.editing.set(false);
-    this.returnFocus.restore();
-  }
-
-  protected async save(event: Event) {
-    event.preventDefault();
-    if (this.busy()) return;
-    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
-    const body = bannerBody(this.state(), this.imageKey());
-    if (typeof body === 'string') return this.error.set(body);
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const id = this.editingId();
-      await firstValueFrom(id ? this.api.adminUpdateHomeBanner(id, body) : this.api.adminCreateHomeBanner(body));
-      await this.loadBanners();
-      this.close();
-    } catch (e) {
-      // 409: otro banner del mosaico vigente en la misma celda; la API dice cuál y qué hacer.
-      this.error.set(problemMessage(e, t('homeAdmin.saveFailed')));
-    } finally {
-      this.busy.set(false);
-    }
+    if (cell.banner) return this.router.navigate(['/home/banners', cell.banner.id, 'editar']);
+    return this.router.navigate(['/home/banners/nuevo'], { queryParams: { placement: BannerPlacement.mosaic, slot: cell.slot } });
   }
 
   private async reorder(placement: BannerPlacement, ids: string[]) {
@@ -457,14 +240,66 @@ export default class HomeContent implements OnInit {
     return this.reorder(BannerPlacement.menu_card, reorderWithin(all, (b) => b.menu === menu, index, dir));
   }
 
+  /** Nombre visible de un banner: su título, o su celda si es una foto del mosaico. */
+  private nameOf(b: AdminHomeBanner): string {
+    return b.title || (b.slot ? this.slotLabel(b.slot) : PLACEMENT_LABEL[b.placement]);
+  }
+
+  protected async toggleActive(b: AdminHomeBanner) {
+    if (this.pending()) return;
+    const activate = !b.active;
+    const key = activate ? 'activate' : 'deactivate';
+    const name = this.nameOf(b);
+    this.returnFocus.remember();
+    const ok = await this.confirm.ask({
+      title: t(`homeAdmin.${key}Title`),
+      message: t(`homeAdmin.${key}Message`, { name }),
+      confirmLabel: t(`homeAdmin.${key}`),
+      danger: !activate,
+    });
+    if (!ok) return;
+    await this.run(b, t(`homeAdmin.${key}Failed`), async () => {
+      const saved = await firstValueFrom(this.api.adminSetHomeBannerActive(b.id, { active: activate }));
+      this.banners.update((list) => list.map((x) => (x.id === b.id ? saved : x)));
+      this.notice.set(t(`homeAdmin.${key}d`, { name }));
+    });
+  }
+
   protected async remove(b: AdminHomeBanner) {
-    const name = b.title || this.slotLabel(b.slot);
-    if (!confirm(t('homeAdmin.confirmDelete', { title: name }))) return;
+    if (this.pending()) return;
+    const name = this.nameOf(b);
+    this.returnFocus.remember();
+    const ok = await this.confirm.ask({
+      title: t('homeAdmin.deleteTitle'),
+      message: t('homeAdmin.deleteMessage', { name }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    await this.run(b, t('homeAdmin.deleteFailed'), async () => {
+      try {
+        await firstValueFrom(this.api.adminDeleteHomeBanner(b.id));
+      } catch (e) {
+        // Otra persona ya lo eliminó: el resultado es el mismo.
+        if (!(e instanceof HttpErrorResponse && e.status === 404)) throw e;
+      }
+      this.banners.update((list) => list.filter((x) => x.id !== b.id));
+      this.notice.set(t('homeAdmin.deleted', { name }));
+    });
+  }
+
+  /** Corre una acción sobre una fila con su botón deshabilitado y devuelve el foco (al H1 si la fila ya no está). */
+  private async run(b: AdminHomeBanner, failed: string, action: () => Promise<void>) {
+    this.pending.set(b.id);
+    this.actionError.set(null);
+    this.notice.set(null);
     try {
-      await firstValueFrom(this.api.adminDeleteHomeBanner(b.id));
-      await this.loadBanners();
+      await action();
     } catch (e) {
-      this.loadError.set(problemMessage(e, t('homeAdmin.deleteFailed')));
+      this.actionError.set(problemMessage(e, failed));
+    } finally {
+      this.pending.set(null);
+      this.returnFocus.restore();
     }
   }
 
