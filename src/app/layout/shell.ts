@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { AttentionService } from '../core/attention';
 import { AuthService } from '../core/auth.service';
 import { t, TPipe } from '../core/i18n';
+import { ConfirmDialogHost } from '../shared/confirm-dialog';
 
 interface NavItem {
   path: string;
@@ -31,7 +32,7 @@ const ICON = {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, TPipe, ConfirmDialogHost],
   host: { '(document:keydown.escape)': 'closeMore(true)' },
   styles: `
     .safe-bottom {
@@ -230,6 +231,9 @@ const ICON = {
         </svg>
       </button>
     </ng-template>
+
+    <!-- Confirmación de acciones (eliminar, activar/desactivar) para todas las páginas. -->
+    <app-confirm-dialog />
   `,
 })
 export default class Shell {
