@@ -2,8 +2,11 @@ import type { CatalogValue, Catalogs } from '../api/generated/model';
 
 // Catálogo de ejemplo para las pruebas: los valores precargados por la migración de SPEC 16, en su orden.
 
+/** Auditoría de un valor precargado: sin autor ni modificación. */
+const seeded = { created_at: '2026-11-11T12:00:00Z', created_by_email: null, updated_at: null, updated_by_email: null };
+
 const values = (codes: [string, string][], extra: Partial<CatalogValue> = {}): CatalogValue[] =>
-  codes.map(([code, label], position) => ({ code, label, position, active: true, system: false, product_count: 0, ...extra }));
+  codes.map(([code, label], position) => ({ code, label, position, active: true, system: false, product_count: 0, ...seeded, ...extra }));
 
 export const testCatalogs = (): Catalogs => ({
   lens_type: values([['spherical', 'Esférico'], ['toric', 'Tórico'], ['multifocal', 'Multifocal'], ['cosmetic', 'Cosmético']], { system: true }),
@@ -18,9 +21,9 @@ export const testCatalogs = (): Catalogs => ({
   frame_size: values([['small', 'Chica'], ['medium', 'Mediana'], ['large', 'Grande']]),
   frame_include: [
     ...values([['case', 'Estuche'], ['cleaning_cloth', 'Paño de limpieza'], ['scratch_resistant', 'Capa antirrayas']]),
-    { code: 'warranty', label: 'Garantía', position: 3, active: true, system: true, product_count: 0 },
+    { code: 'warranty', label: 'Garantía', position: 3, active: true, system: true, product_count: 0, ...seeded },
     ...values([['blue_light_filter', 'Filtro de luz azul'], ['anti_reflective', 'Antirreflejante']]).map((v) => ({ ...v, position: v.position + 4 })),
-    { code: 'optician_fitting', label: 'Ajuste en óptica', position: 6, active: true, system: true, product_count: 0 },
+    { code: 'optician_fitting', label: 'Ajuste en óptica', position: 6, active: true, system: true, product_count: 0, ...seeded },
   ],
 });
 

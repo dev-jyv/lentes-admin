@@ -107,7 +107,7 @@ describe('product-form', () => {
 
   it('acepta un valor nuevo del catálogo (los atributos de armazón son texto)', () => {
     const c = testCatalogs();
-    c.frame_include.push({ code: 'clip_on', label: 'Clip solar', position: 7, active: true, system: false });
+    c.frame_include.push({ ...c.frame_include[0], code: 'clip_on', label: 'Clip solar', position: 7 });
     const s = productFormFrom(frame({ shape: 'hexagonal', includes: [] }), c);
     s.includes['clip_on'] = true;
     expect(bodyOf(s).frame).toMatchObject({ shape: 'hexagonal', includes: ['clip_on'] });

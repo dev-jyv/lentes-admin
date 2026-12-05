@@ -1848,7 +1848,7 @@ paths:
   /v1/admin/catalogs:
     get:
       operationId: adminListCatalogs
-      summary: Todos los catálogos, con valores ocultos y cuántos productos usan cada valor
+      summary: Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor
       security:
         - bearerAuth: [admin]
       responses:
@@ -1866,7 +1866,9 @@ paths:
     post:
       operationId: adminCreateCatalogValue
       summary: Agrega un valor al final de un catálogo descriptivo
-      description: "`400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe."
+      description: >-
+        `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor
+        eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1894,9 +1896,26 @@ paths:
         in: path
         required: true
         schema: { type: string }
+    get:
+      operationId: adminGetCatalogValue
+      summary: Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Valor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogValue" }
+        "404":
+          $ref: "#/components/responses/Problem"
     patch:
       operationId: adminUpdateCatalogValue
       summary: Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
+      description: >-
+        Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente
+        a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el
+        valor no existe o está eliminado.
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1916,8 +1935,13 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: adminDeleteCatalogValue
-      summary: Borra un valor que no es de sistema y que ningún producto usa
-      description: "`409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta."
+      summary: "Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)"
+      description: >-
+        El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con
+        `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo,
+        porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no
+        eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se
+        puede deshacer desde la API.
       security:
         - bearerAuth: [admin]
       responses:
@@ -2691,6 +2715,7 @@ components:
     CatalogValue:
       allOf:
         - $ref: "#/components/schemas/CatalogEntry"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [position, system]
           properties:

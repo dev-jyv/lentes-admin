@@ -88,7 +88,10 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
     confirmación. Eliminar es lógico en la API (`is_deleted`): el banner desaparece del panel y de la tienda y su imagen se conserva en R2.
 16. **Catálogos (A7, SPEC 16).** Etiquetas, orden y visibilidad salen de `GET /v1/admin/catalogs`, que el panel pide una vez por sesión (`core/catalogs.ts`, `CatalogStore`)
     y la pantalla Catálogos mantiene al día; el i18n del panel ya no tiene etiquetas de atributos. Tipo de lente y reemplazo no admiten valores nuevos.
-    Se ordena con botones, como las imágenes. "Borrar" solo aparece en valores sin uso que no son de sistema; si la API responde `409`, se muestra su mensaje.
+    Se ordena con botones, como las imágenes. Alta y edición van en rutas propias (`/catalogos/:catalog/nuevo`, `/catalogos/:catalog/:code/editar`);
+    el catálogo elegido vive en `?catalogo=`, así que al volver (o recargar) sigue seleccionado. La tabla trae "Creado por" / "Modificado por",
+    un interruptor Activo (confirma y envía `PATCH` con solo `active`) y el bote de eliminar, que solo aparece en valores sin uso que no son
+    de sistema; si la API responde `409`, se muestra su mensaje. Eliminar es lógico en la API y el código no se puede reutilizar.
     Un color nuevo exige muestra (`#rrggbb` o `conic-gradient` de 2 a 12 colores). En los formularios, un valor oculto no se ofrece para altas;
     al editar un producto que ya lo tiene aparece como "(oculto)" y se conserva.
 17. **Micas (A8, SPEC 17).** La pantalla tiene dos pestañas. "Necesidades visuales" son los paquetes: admiten "Solo armazón" (`frame_only`)

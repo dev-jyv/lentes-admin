@@ -27,13 +27,11 @@ import type {
   ActiveInput,
   Address,
   AddressInput,
-  AdminBrand,
   AdminCreateBannerImageUploadUrlBody,
   AdminHomeBanner,
   AdminImportVariants200,
   AdminLensPackage,
   AdminLensTreatment,
-  AdminListBrands200,
   AdminListHomeBanners200,
   AdminListHomeFeatured200,
   AdminListHomeFeaturedParams,
@@ -68,6 +66,7 @@ import type {
   AdminSetHomeFeaturedBody,
   AdminVariant,
   AuthSession,
+  Brand,
   BrandInput,
   Cart,
   CartItemInput,
@@ -437,7 +436,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Lista de marcas activas
+ * @summary Lista de marcas
  */
  listBrands<TData = ListBrands200>(params?: ListBrandsParams, options?: HttpClientBodyOptions): Observable<TData>;
  listBrands<TData = ListBrands200>(params?: ListBrandsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2100,7 +2099,6 @@ export class DefaultService {
 /**
  * `delta` con signo (suma o resta, distinto de 0, máx. 100,000). Queda en una bitácora de solo agregar con quién, cuándo y cuánto quedó.
  * `409` si la existencia quedaría negativa o por debajo de lo apartado por pedidos sin pagar. Con motivo `other` la nota es obligatoria.
- * `404` si la variante no existe o está eliminada (su historial se sigue pudiendo leer).
  * La carga masiva por CSV y la edición de una variante fijan la existencia directamente y **no** pasan por esta bitácora.
  * @summary Ajusta la existencia de una variante con motivo
  */
@@ -2250,7 +2248,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los banners, vigentes o no (nunca los eliminados)
+ * @summary Todos los banners, vigentes o no
  */
  adminListHomeBanners<TData = AdminListHomeBanners200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListHomeBanners<TData = AdminListHomeBanners200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2319,7 +2317,6 @@ export class DefaultService {
     );
   }
 /**
- * `banner_ids` debe traer exactamente los banners no eliminados de la ubicación, sin repetir; un id eliminado, ajeno o repetido responde 400.
  * @summary Fija el orden completo de una ubicación
  */
  adminReorderHomeBanners<TData = AdminReorderHomeBanners200>(adminReorderHomeBannersBody: AdminReorderHomeBannersBody, options?: HttpClientBodyOptions): Observable<TData>;
@@ -2393,80 +2390,6 @@ export class DefaultService {
     );
   }
 /**
- * @summary Un banner (404 si no existe o está eliminado)
- */
- adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminGetHomeBanner<TData = AdminHomeBanner>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminGetHomeBanner<TData = AdminHomeBanner>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/home/banners/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/home/banners/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/home/banners/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * Activar una celda del mosaico responde 409 si otro banner activo de la misma celda estaría vigente a la vez.
- * @summary Activa o desactiva un banner sin tocar sus demás datos
- */
- adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
-    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
-    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminSetHomeBannerActive<TData = AdminHomeBanner>(id: string,
-    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminSetHomeBannerActive<TData = AdminHomeBanner>(
-    id: string,
-    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/v1/admin/home/banners/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/v1/admin/home/banners/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/v1/admin/home/banners/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
  * @summary Reemplaza los datos de un banner
  */
  adminUpdateHomeBanner<TData = AdminHomeBanner>(id: string,
@@ -2507,8 +2430,7 @@ export class DefaultService {
     );
   }
 /**
- * El banner se marca como eliminado y queda inactivo; su archivo en R2 se conserva. No se puede deshacer desde la API.
- * @summary Elimina un banner (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ * @summary Borra un banner; el archivo en R2 se conserva
  */
  adminDeleteHomeBanner<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
  adminDeleteHomeBanner<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2612,7 +2534,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los paquetes de micas, activos o no (nunca los eliminados)
+ * @summary Todos los paquetes de micas, activos o no
  */
  adminListLensPackages<TData = AdminListLensPackages200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListLensPackages<TData = AdminListLensPackages200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2681,7 +2603,6 @@ export class DefaultService {
     );
   }
 /**
- * Debe traer exactamente los paquetes no eliminados, sin repetir; un id eliminado o inexistente responde 400.
  * @summary Fija el orden completo de los paquetes
  */
  adminReorderLensPackages<TData = AdminReorderLensPackages200>(adminReorderLensPackagesBody: AdminReorderLensPackagesBody, options?: HttpClientBodyOptions): Observable<TData>;
@@ -2718,114 +2639,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Un paquete de micas (404 si no existe o está eliminado)
- */
- adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminGetLensPackage<TData = AdminLensPackage>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminGetLensPackage<TData = AdminLensPackage>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Activa o desactiva un paquete sin tocar sus demás datos
- */
- adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
-    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
-    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminSetLensPackageActive<TData = AdminLensPackage>(id: string,
-    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminSetLensPackageActive<TData = AdminLensPackage>(
-    id: string,
-    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/v1/admin/lens-packages/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/v1/admin/lens-packages/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/v1/admin/lens-packages/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * El paquete se marca como eliminado y queda inactivo: los carritos que lo tienen lo muestran como no disponible y el checkout los rechaza (409), igual que con uno desactivado; los pedidos lo conservan. Su slug queda libre para otro paquete. No se puede deshacer desde la API.
- * @summary Elimina un paquete de micas (lógico: is_deleted; deja de verse en el admin y en la tienda)
- */
- adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminDeleteLensPackage<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminDeleteLensPackage<TData = void>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.delete<TData>(
-      `/v1/admin/lens-packages/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Reemplaza los datos de un paquete (404 si está eliminado)
+ * @summary Reemplaza los datos de un paquete; se desactiva, no se borra
  */
  adminUpdateLensPackage<TData = AdminLensPackage>(id: string,
     lensPackageInput: LensPackageInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -2865,7 +2679,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los tratamientos de micas, activos o no (nunca los eliminados)
+ * @summary Todos los tratamientos de micas, activos o no
  */
  adminListLensTreatments<TData = AdminListLensTreatments200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListLensTreatments<TData = AdminListLensTreatments200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2934,7 +2748,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Fija el orden completo de los tratamientos (todos los no eliminados; un id eliminado da 400)
+ * @summary Fija el orden completo de los tratamientos
  */
  adminReorderLensTreatments<TData = AdminReorderLensTreatments200>(adminReorderLensTreatmentsBody: AdminReorderLensTreatmentsBody, options?: HttpClientBodyOptions): Observable<TData>;
  adminReorderLensTreatments<TData = AdminReorderLensTreatments200>(adminReorderLensTreatmentsBody: AdminReorderLensTreatmentsBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2970,40 +2784,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Un tratamiento de micas (404 si no existe o está eliminado)
- */
- adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminGetLensTreatment<TData = AdminLensTreatment>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Reemplaza los datos de un tratamiento (404 si está eliminado)
+ * @summary Reemplaza los datos de un tratamiento; se desactiva, no se borra
  */
  adminUpdateLensTreatment<TData = AdminLensTreatment>(id: string,
     lensTreatmentInput: LensTreatmentInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3043,81 +2824,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Activa o desactiva un tratamiento sin tocar sus demás datos
- */
- adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
-    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
-    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
-    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminSetLensTreatmentActive<TData = AdminLensTreatment>(
-    id: string,
-    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/v1/admin/lens-treatments/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/v1/admin/lens-treatments/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/v1/admin/lens-treatments/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * El tratamiento se marca como eliminado y queda inactivo. Los pedidos conservan el nombre, el slug y el precio con que se compró; en un carrito, la línea que lo lleva queda como no disponible (igual que con uno inactivo). Su slug queda libre para otro tratamiento. No se puede deshacer desde la API.
- * @summary Elimina un tratamiento (lógico: is_deleted; deja de verse en el admin y en la tienda)
- */
- adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminDeleteLensTreatment<TData = void>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.delete<TData>(
-      `/v1/admin/lens-treatments/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor
+ * @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor
  */
  adminListCatalogs<TData = Catalogs>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListCatalogs<TData = Catalogs>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -3150,7 +2857,7 @@ export class DefaultService {
     );
   }
 /**
- * `400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe.
+ * `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
  * @summary Agrega un valor al final de un catálogo descriptivo
  */
  adminCreateCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
@@ -3191,6 +2898,44 @@ export class DefaultService {
     );
   }
 /**
+ * @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado)
+ */
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetCatalogValue<TData = CatalogValue>(
+    catalog: CatalogKind,
+    code: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el valor no existe o está eliminado.
  * @summary Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
  */
  adminUpdateCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
@@ -3235,8 +2980,8 @@ export class DefaultService {
     );
   }
 /**
- * `409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta.
- * @summary Borra un valor que no es de sistema y que ningún producto usa
+ * El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo, porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se puede deshacer desde la API.
+ * @summary Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)
  */
  adminDeleteCatalogValue<TData = void>(catalog: CatalogKind,
     code: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3313,45 +3058,12 @@ export class DefaultService {
     );
   }
 /**
- * @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre
+ * @summary Crea una marca
  */
- adminListBrands<TData = AdminListBrands200>( options?: HttpClientBodyOptions): Observable<TData>;
- adminListBrands<TData = AdminListBrands200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminListBrands<TData = AdminListBrands200>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminListBrands<TData = AdminListBrands200>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/brands`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/brands`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/brands`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Crea una marca (activa)
- */
- adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminCreateBrand<TData = AdminBrand>(
+ adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminCreateBrand<TData = Brand>(
     brandInput: BrandInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -3376,154 +3088,6 @@ export class DefaultService {
     return this.http.post<TData>(
       `/v1/admin/brands`,
       brandInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Una marca (404 si no existe o está eliminada)
- */
- adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminGetBrand<TData = AdminBrand>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/brands/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/brands/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/brands/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Cambia el nombre y el slug de una marca
- */
- adminUpdateBrand<TData = AdminBrand>(id: string,
-    brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminUpdateBrand<TData = AdminBrand>(id: string,
-    brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminUpdateBrand<TData = AdminBrand>(id: string,
-    brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminUpdateBrand<TData = AdminBrand>(
-    id: string,
-    brandInput: BrandInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.put<TData>(
-      `/v1/admin/brands/${id}`,
-      brandInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.put<TData>(
-      `/v1/admin/brands/${id}`,
-      brandInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.put<TData>(
-      `/v1/admin/brands/${id}`,
-      brandInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * Una marca inactiva deja de ofrecerse en la tienda (listado de marcas y filtros del catálogo) y al elegir marca en el admin; sus productos no cambian y se siguen vendiendo si están activos.
- * @summary Activa o desactiva una marca sin tocar sus demás datos
- */
- adminSetBrandActive<TData = AdminBrand>(id: string,
-    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminSetBrandActive<TData = AdminBrand>(id: string,
-    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminSetBrandActive<TData = AdminBrand>(id: string,
-    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminSetBrandActive<TData = AdminBrand>(
-    id: string,
-    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/v1/admin/brands/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/v1/admin/brands/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/v1/admin/brands/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes. No se puede deshacer desde la API.
- * @summary Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)
- */
- adminDeleteBrand<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminDeleteBrand<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminDeleteBrand<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminDeleteBrand<TData = void>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/v1/admin/brands/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/v1/admin/brands/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.delete<TData>(
-      `/v1/admin/brands/${id}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -3748,7 +3312,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Variantes de un producto, incluidas las inactivas y nunca las eliminadas (404 si el producto no existe o está eliminado)
+ * @summary Variantes de un producto, incluidas las inactivas (404 si el producto no existe o está eliminado)
  */
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientBodyOptions): Observable<TData>;
  adminListVariants<TData = AdminListVariants200>(params: AdminListVariantsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -3819,114 +3383,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Una variante (404 si no existe, está eliminada o su producto está eliminado)
- */
- adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminGetVariant<TData = AdminVariant>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminGetVariant<TData = AdminVariant>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.get<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Activa o desactiva una variante sin tocar sus demás datos
- */
- adminSetVariantActive<TData = AdminVariant>(id: string,
-    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminSetVariantActive<TData = AdminVariant>(id: string,
-    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminSetVariantActive<TData = AdminVariant>(id: string,
-    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminSetVariantActive<TData = AdminVariant>(
-    id: string,
-    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(
-      `/v1/admin/variants/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(
-      `/v1/admin/variants/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.patch<TData>(
-      `/v1/admin/variants/${id}`,
-      activeInput,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * La variante se marca como eliminada y queda inactiva; los pedidos y el historial de existencias la conservan. Su SKU **no** se libera (los pedidos lo guardan), pero su combinación de parámetros sí. `409` si tiene piezas apartadas por pedidos sin pagar. No se puede deshacer desde la API.
- * @summary Elimina una variante (lógico: is_deleted; deja de verse en el admin, la tienda y el inventario)
- */
- adminDeleteVariant<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
- adminDeleteVariant<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminDeleteVariant<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminDeleteVariant<TData = void>(
-    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      }
-    );
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      }
-    );
-    }
-
-    return this.http.delete<TData>(
-      `/v1/admin/variants/${id}`,{
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'body',
-      }
-    );
-  }
-/**
- * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false; 404 si está eliminada)
+ * @summary Reemplaza una variante (el producto no cambia; para retirarla, active=false)
  */
  adminUpdateVariant<TData = AdminVariant>(id: string,
     variantInput: VariantInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3968,8 +3425,7 @@ export class DefaultService {
 /**
  * Columnas: `product_slug,sku,sphere,cylinder,axis,addition,dominance,base_curve,diameter,color,price_cents,compare_at_cents,stock,on_demand,active`.
  * Requeridas: `product_slug`, `sku`, `base_curve`, `diameter`, `price_cents`, `stock`. Máximo 5 MB y 5,000 filas.
- * Una variante con `on_demand=true` debe llevar `stock=0`. Un `sku` de una variante eliminada no se reutiliza ni la
- * revive: esa fila falla.
+ * Una variante con `on_demand=true` debe llevar `stock=0`.
  * El encabezado es la fila 1. Si hay errores no se aplica nada y se devuelven por fila.
  * @summary Carga masiva de variantes por CSV (upsert por sku, todo o nada)
  */
@@ -4066,8 +3522,6 @@ export type AdminListHomeBannersClientResult = NonNullable<AdminListHomeBanners2
 export type AdminCreateHomeBannerClientResult = NonNullable<AdminHomeBanner>
 export type AdminReorderHomeBannersClientResult = NonNullable<AdminReorderHomeBanners200>
 export type AdminCreateBannerImageUploadUrlClientResult = NonNullable<ImageUpload>
-export type AdminGetHomeBannerClientResult = NonNullable<AdminHomeBanner>
-export type AdminSetHomeBannerActiveClientResult = NonNullable<AdminHomeBanner>
 export type AdminUpdateHomeBannerClientResult = NonNullable<AdminHomeBanner>
 export type AdminDeleteHomeBannerClientResult = NonNullable<void>
 export type AdminListHomeFeaturedClientResult = NonNullable<AdminListHomeFeatured200>
@@ -4075,28 +3529,18 @@ export type AdminSetHomeFeaturedClientResult = NonNullable<AdminSetHomeFeatured2
 export type AdminListLensPackagesClientResult = NonNullable<AdminListLensPackages200>
 export type AdminCreateLensPackageClientResult = NonNullable<AdminLensPackage>
 export type AdminReorderLensPackagesClientResult = NonNullable<AdminReorderLensPackages200>
-export type AdminGetLensPackageClientResult = NonNullable<AdminLensPackage>
-export type AdminSetLensPackageActiveClientResult = NonNullable<AdminLensPackage>
-export type AdminDeleteLensPackageClientResult = NonNullable<void>
 export type AdminUpdateLensPackageClientResult = NonNullable<AdminLensPackage>
 export type AdminListLensTreatmentsClientResult = NonNullable<AdminListLensTreatments200>
 export type AdminCreateLensTreatmentClientResult = NonNullable<AdminLensTreatment>
 export type AdminReorderLensTreatmentsClientResult = NonNullable<AdminReorderLensTreatments200>
-export type AdminGetLensTreatmentClientResult = NonNullable<AdminLensTreatment>
 export type AdminUpdateLensTreatmentClientResult = NonNullable<AdminLensTreatment>
-export type AdminSetLensTreatmentActiveClientResult = NonNullable<AdminLensTreatment>
-export type AdminDeleteLensTreatmentClientResult = NonNullable<void>
 export type AdminListCatalogsClientResult = NonNullable<Catalogs>
 export type AdminCreateCatalogValueClientResult = NonNullable<CatalogValue>
+export type AdminGetCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminUpdateCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminDeleteCatalogValueClientResult = NonNullable<void>
 export type AdminReorderCatalogClientResult = NonNullable<AdminReorderCatalog200>
-export type AdminListBrandsClientResult = NonNullable<AdminListBrands200>
-export type AdminCreateBrandClientResult = NonNullable<AdminBrand>
-export type AdminGetBrandClientResult = NonNullable<AdminBrand>
-export type AdminUpdateBrandClientResult = NonNullable<AdminBrand>
-export type AdminSetBrandActiveClientResult = NonNullable<AdminBrand>
-export type AdminDeleteBrandClientResult = NonNullable<void>
+export type AdminCreateBrandClientResult = NonNullable<Brand>
 export type AdminListProductsClientResult = NonNullable<AdminListProducts200>
 export type AdminCreateProductClientResult = NonNullable<AdminProduct>
 export type AdminGetProductClientResult = NonNullable<AdminProduct>
@@ -4105,8 +3549,5 @@ export type AdminDeleteProductClientResult = NonNullable<void>
 export type AdminUpdateProductClientResult = NonNullable<AdminProduct>
 export type AdminListVariantsClientResult = NonNullable<AdminListVariants200>
 export type AdminCreateVariantClientResult = NonNullable<AdminVariant>
-export type AdminGetVariantClientResult = NonNullable<AdminVariant>
-export type AdminSetVariantActiveClientResult = NonNullable<AdminVariant>
-export type AdminDeleteVariantClientResult = NonNullable<void>
 export type AdminUpdateVariantClientResult = NonNullable<AdminVariant>
 export type AdminImportVariantsClientResult = NonNullable<AdminImportVariants200>
