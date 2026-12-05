@@ -14,7 +14,7 @@ import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { ActiveSwitch } from '../../shared/active-switch';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { ReturnFocus } from '../../shared/focus';
+import { keepMoveFocus, ReturnFocus } from '../../shared/focus';
 
 export const KIND_LABEL: Record<CatalogKind, string> = t('catalogos.kinds', { returnObjects: true });
 
@@ -126,7 +126,8 @@ export default class Catalogos implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmDialog);
-  private readonly returnFocus = new ReturnFocus(inject(Injector));
+  private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   private readonly store = inject(CatalogStore);
 
   /** ?catalogo= (withComponentInputBinding): el formulario vuelve con el catálogo que se estaba viendo. */
@@ -219,6 +220,7 @@ export default class Catalogos implements OnInit {
     if (this.pending()) return;
     const kind = this.kind();
     const codes = move(this.values(), index, dir).map((v) => v.code);
+    const refocus = keepMoveFocus(this.injector, dir);
     this.pending.set('*');
     this.actionError.set(null);
     try {
@@ -227,6 +229,7 @@ export default class Catalogos implements OnInit {
       this.actionError.set(problemMessage(e, t('common.reorderFailed')));
     } finally {
       this.pending.set(null);
+      refocus();
     }
   }
 

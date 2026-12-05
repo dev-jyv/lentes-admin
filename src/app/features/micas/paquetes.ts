@@ -14,7 +14,7 @@ import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { ActiveSwitch } from '../../shared/active-switch';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { ReturnFocus } from '../../shared/focus';
+import { keepMoveFocus, ReturnFocus } from '../../shared/focus';
 
 const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5l1-12.5M9 7V4.5h6V7';
 
@@ -98,7 +98,8 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
 export default class LensPackages implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly confirm = inject(ConfirmDialog);
-  private readonly returnFocus = new ReturnFocus(inject(Injector));
+  private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   protected readonly packages = signal<AdminLensPackage[]>([]);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -134,6 +135,7 @@ export default class LensPackages implements OnInit {
   protected async shift(index: number, dir: -1 | 1) {
     if (this.reordering()) return;
     const ids = move(this.packages(), index, dir).map((p) => p.id);
+    const refocus = keepMoveFocus(this.injector, dir);
     this.reordering.set(true);
     try {
       this.packages.set((await firstValueFrom(this.api.adminReorderLensPackages({ package_ids: ids }))).items);
@@ -141,6 +143,7 @@ export default class LensPackages implements OnInit {
       this.loadError.set(problemMessage(e, t('common.reorderFailed')));
     } finally {
       this.reordering.set(false);
+      refocus();
     }
   }
 
