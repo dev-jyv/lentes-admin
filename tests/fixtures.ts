@@ -298,6 +298,8 @@ export const test = base.extend<{ e2eProducts: E2EProducts }, { adminSession: Wo
     });
 
     await use(context);
+    // Un refresh en vuelo al terminar la prueba no debe fallarla ("route.fetch: Test ended").
+    await context.unrouteAll({ behavior: 'ignoreErrors' });
 
     // Guarda la cookie vigente (la página pudo rotarla) para el siguiente test del worker.
     adminSession.cookie = (await context.cookies(AUTH_URL)).find((c) => c.name === REFRESH_COOKIE);
