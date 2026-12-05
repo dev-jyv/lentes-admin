@@ -76,6 +76,13 @@ describe('product-form', () => {
     expect('frame' in bodyOf(s)).toBe(false);
   });
 
+  it('una solución envía solo los datos generales, sin receta', () => {
+    const s = { ...emptyProductForm(), category: ProductCategory.solution, brand_id: 'b1', name: 'Renu', slug: 'renu', material: 'x' };
+    expect(bodyOf(s)).toEqual({
+      category: 'solution', brand_id: 'b1', name: 'Renu', slug: 'renu', description: null, active: true, requires_prescription: false,
+    });
+  });
+
   it('meses de garantía deshabilitados sin "garantía"', () => {
     const state = signal(productFormFrom(frame({ includes: [] })));
     const f = TestBed.runInInjectionContext(() => form(state, productFormSchema(() => false)));

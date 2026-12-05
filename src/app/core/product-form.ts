@@ -139,6 +139,8 @@ export function productBody(s: ProductForm): ProductInput | string {
       },
     };
   }
+  // Soluciones y gotas: solo datos generales; la API rechaza campos de lente, de armazón y la receta.
+  if (s.category === ProductCategory.solution) return { ...common, requires_prescription: false };
   if (s.pieces_per_box < 1) return t('productos.piecesMin');
   return {
     ...common,
