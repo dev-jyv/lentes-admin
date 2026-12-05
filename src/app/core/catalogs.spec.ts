@@ -99,7 +99,7 @@ describe('CatalogStore', () => {
   it('mantiene los cambios de la pantalla Catálogos en memoria', async () => {
     const store = setup(() => of(testCatalogs()));
     await store.load();
-    store.upsert('frame_shape', { code: 'hexagonal', label: 'Hexagonal', position: 5, active: true, system: false, product_count: 0 });
+    store.upsert('frame_shape', { ...store.values('frame_shape')[0], code: 'hexagonal', label: 'Hexagonal', position: 5 });
     store.upsert('lens_type', { ...store.values('lens_type')[1], label: 'Para astigmatismo' });
     store.remove('frame_shape', 'oval');
     expect(store.options('frame_shape').map((o) => o.value)).toEqual(['rectangular', 'square', 'round', 'cat_eye', 'hexagonal']);

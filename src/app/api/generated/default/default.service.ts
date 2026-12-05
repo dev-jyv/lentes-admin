@@ -2824,7 +2824,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los catálogos, con valores ocultos y cuántos productos usan cada valor
+ * @summary Todos los catálogos, con valores ocultos (nunca los eliminados) y cuántos productos usan cada valor
  */
  adminListCatalogs<TData = Catalogs>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListCatalogs<TData = Catalogs>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2857,7 +2857,7 @@ export class DefaultService {
     );
   }
 /**
- * `400` en `lens_type` y `replacement`, con código inválido o repetido, o con `swatch` faltante o inválido. `404` si el catálogo no existe.
+ * `400` en `lens_type` y `replacement`, con código inválido o repetido (también si el código era de un valor eliminado: no se reutiliza), o con `swatch` faltante o inválido. `404` si el catálogo no existe.
  * @summary Agrega un valor al final de un catálogo descriptivo
  */
  adminCreateCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
@@ -2898,6 +2898,44 @@ export class DefaultService {
     );
   }
 /**
+ * @summary Un valor de catálogo con su uso y su auditoría (404 si no existe o está eliminado)
+ */
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
+    code: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetCatalogValue<TData = CatalogValue>(
+    catalog: CatalogKind,
+    code: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/catalogs/${catalog}/values/${code}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Edición parcial. Con solo `{ "active": … }` es el interruptor de activar/desactivar del listado (el equivalente a `ActiveInput` de otros recursos): no toca los demás campos. Registra quién y cuándo lo modificó. `404` si el valor no existe o está eliminado.
  * @summary Cambia etiqueta, visibilidad o muestra de color de un valor, incluidos los de sistema
  */
  adminUpdateCatalogValue<TData = CatalogValue>(catalog: CatalogKind,
@@ -2942,8 +2980,8 @@ export class DefaultService {
     );
   }
 /**
- * `409` si es de sistema o si lo usa algún producto (el `detail` dice cuántos): en ese caso se oculta.
- * @summary Borra un valor que no es de sistema y que ningún producto usa
+ * El valor se marca como eliminado y queda oculto: deja de verse en el admin y en la tienda (también con `include_hidden`), y ya no es válido para productos o variantes. Su código no se libera para un valor nuevo, porque productos, variantes y pedidos guardan el código. `409` si es de sistema o si lo usa algún producto no eliminado (el `detail` dice cuántos): en ese caso se oculta. `404` si no existe o ya estaba eliminado. No se puede deshacer desde la API.
+ * @summary Elimina un valor que no es de sistema y que ningún producto usa (lógico: is_deleted)
  */
  adminDeleteCatalogValue<TData = void>(catalog: CatalogKind,
     code: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3498,6 +3536,7 @@ export type AdminReorderLensTreatmentsClientResult = NonNullable<AdminReorderLen
 export type AdminUpdateLensTreatmentClientResult = NonNullable<AdminLensTreatment>
 export type AdminListCatalogsClientResult = NonNullable<Catalogs>
 export type AdminCreateCatalogValueClientResult = NonNullable<CatalogValue>
+export type AdminGetCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminUpdateCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminDeleteCatalogValueClientResult = NonNullable<void>
 export type AdminReorderCatalogClientResult = NonNullable<AdminReorderCatalog200>
