@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import { ProductCategory } from '../../api/generated/model';
-import type { AdminProduct, Brand } from '../../api/generated/model';
+import type { AdminBrand, AdminProduct } from '../../api/generated/model';
 import { CatalogStore } from '../../core/catalogs';
 import { auditSummary } from '../../core/audit';
 import { CATEGORY_LABEL, toOptions } from '../../core/frame-labels';
@@ -49,7 +49,7 @@ import { FieldFeedback } from '../../shared/field-feedback';
               <label for="brand" class="field-label">{{ 'productos.brand' | t }}</label>
               <select id="brand" class="field w-full" [formField]="model.brand_id">
                 <option value="">{{ 'common.choose' | t }}</option>
-                @for (b of brands(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+                @for (b of brandOptions(); track b.id) { <option [value]="b.id">{{ b.label }}</option> }
               </select>
             </div>
             <div>
@@ -239,7 +239,8 @@ export default class ProductoForm implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly router = inject(Router);
   protected readonly catalogs = inject(CatalogStore);
-  protected readonly brands = signal<Brand[]>([]);
+  /** Todas las marcas vivas (activas e inactivas), del listado del admin. */
+  private readonly brands = signal<AdminBrand[]>([]);
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -252,6 +253,13 @@ export default class ProductoForm implements OnInit {
   protected readonly lensTypes = computed(() => this.catalogs.options('lens_type', this.original()?.lens_type));
   protected readonly replacements = computed(() => this.catalogs.options('replacement', this.original()?.replacement));
   protected readonly categories = toOptions(CATEGORY_LABEL);
+  /** Marcas activas; la del producto en edición se conserva aunque esté inactiva, marcada "(inactiva)". */
+  protected readonly brandOptions = computed(() => {
+    const keep = this.original()?.brand.id;
+    return this.brands()
+      .filter((b) => b.active || b.id === keep)
+      .map((b) => ({ id: b.id, label: b.active ? b.name : t('marcas.inactiveOption', { name: b.name }) }));
+  });
   protected readonly shapes = computed(() => this.catalogs.options('frame_shape', this.original()?.frame?.shape));
   protected readonly frameMaterials = computed(() => this.catalogs.options('frame_material', this.original()?.frame?.material));
   protected readonly rims = computed(() => this.catalogs.options('frame_rim', this.original()?.frame?.rim));
@@ -283,7 +291,7 @@ export default class ProductoForm implements OnInit {
     const id = this.editingId();
     try {
       const [brands, catalogs, product] = await Promise.all([
-        firstValueFrom(this.api.listBrands()),
+        firstValueFrom(this.api.adminListBrands()),
         this.catalogs.load(),
         id ? firstValueFrom(this.api.adminGetProduct(id)) : Promise.resolve(null),
       ]);
