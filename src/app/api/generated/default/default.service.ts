@@ -2865,7 +2865,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Todos los tratamientos de micas, activos o no
+ * @summary Todos los tratamientos de micas, activos o no (nunca los eliminados)
  */
  adminListLensTreatments<TData = AdminListLensTreatments200>( options?: HttpClientBodyOptions): Observable<TData>;
  adminListLensTreatments<TData = AdminListLensTreatments200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2934,7 +2934,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Fija el orden completo de los tratamientos
+ * @summary Fija el orden completo de los tratamientos (todos los no eliminados; un id eliminado da 400)
  */
  adminReorderLensTreatments<TData = AdminReorderLensTreatments200>(adminReorderLensTreatmentsBody: AdminReorderLensTreatmentsBody, options?: HttpClientBodyOptions): Observable<TData>;
  adminReorderLensTreatments<TData = AdminReorderLensTreatments200>(adminReorderLensTreatmentsBody: AdminReorderLensTreatmentsBody, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2970,7 +2970,40 @@ export class DefaultService {
     );
   }
 /**
- * @summary Reemplaza los datos de un tratamiento; se desactiva, no se borra
+ * @summary Un tratamiento de micas (404 si no existe o está eliminado)
+ */
+ adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetLensTreatment<TData = AdminLensTreatment>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetLensTreatment<TData = AdminLensTreatment>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Reemplaza los datos de un tratamiento (404 si está eliminado)
  */
  adminUpdateLensTreatment<TData = AdminLensTreatment>(id: string,
     lensTreatmentInput: LensTreatmentInput, options?: HttpClientBodyOptions): Observable<TData>;
@@ -3004,6 +3037,80 @@ export class DefaultService {
     return this.http.put<TData>(
       `/v1/admin/lens-treatments/${id}`,
       lensTreatmentInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Activa o desactiva un tratamiento sin tocar sus demás datos
+ */
+ adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetLensTreatmentActive<TData = AdminLensTreatment>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetLensTreatmentActive<TData = AdminLensTreatment>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/lens-treatments/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/lens-treatments/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/lens-treatments/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * El tratamiento se marca como eliminado y queda inactivo. Los pedidos conservan el nombre, el slug y el precio con que se compró; en un carrito, la línea que lo lleva queda como no disponible (igual que con uno inactivo). Su slug queda libre para otro tratamiento. No se puede deshacer desde la API.
+ * @summary Elimina un tratamiento (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+ adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminDeleteLensTreatment<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminDeleteLensTreatment<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/admin/lens-treatments/${id}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -3975,7 +4082,10 @@ export type AdminUpdateLensPackageClientResult = NonNullable<AdminLensPackage>
 export type AdminListLensTreatmentsClientResult = NonNullable<AdminListLensTreatments200>
 export type AdminCreateLensTreatmentClientResult = NonNullable<AdminLensTreatment>
 export type AdminReorderLensTreatmentsClientResult = NonNullable<AdminReorderLensTreatments200>
+export type AdminGetLensTreatmentClientResult = NonNullable<AdminLensTreatment>
 export type AdminUpdateLensTreatmentClientResult = NonNullable<AdminLensTreatment>
+export type AdminSetLensTreatmentActiveClientResult = NonNullable<AdminLensTreatment>
+export type AdminDeleteLensTreatmentClientResult = NonNullable<void>
 export type AdminListCatalogsClientResult = NonNullable<Catalogs>
 export type AdminCreateCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminUpdateCatalogValueClientResult = NonNullable<CatalogValue>

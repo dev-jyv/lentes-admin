@@ -44,7 +44,7 @@ describe('PaqueteForm', () => {
     expect((el.querySelector('#pname') as HTMLInputElement).value).toBe('Monofocal');
     expect((el.querySelector('#price') as HTMLInputElement).value).toBe('500');
     expect((el.querySelector('#pbadge') as HTMLInputElement).value).toBe('Más vendido');
-    expect(el.querySelector('a.btn-secondary')?.getAttribute('href')).toBe('/micas?tab=paquetes');
+    expect(el.querySelector('a.btn-secondary')?.getAttribute('href')).toBe('/micas?pestana=paquetes');
   });
 
   it('si el paquete no existe o fue eliminado, avisa en lugar de mostrar el formulario', async () => {
@@ -66,7 +66,7 @@ describe('PaqueteForm', () => {
     expect(adminCreateLensPackage).toHaveBeenCalledWith(expect.objectContaining({
       name: 'Progresivo Premium', slug: 'progresivo-premium', price_cents: 125050, badge: null, description: null, active: true,
     }));
-    expect(navigate).toHaveBeenCalledWith(['/micas'], { queryParams: { tab: 'paquetes' }, state: { notice: 'Se guardó «Progresivo».' } });
+    expect(navigate).toHaveBeenCalledWith(['/micas'], { queryParams: { pestana: 'paquetes' }, state: { notice: 'Se guardó «Progresivo».' } });
   });
 
   it('editar llama PUT; un segundo envío mientras se guarda no repite la petición', async () => {

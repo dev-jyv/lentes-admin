@@ -32,7 +32,7 @@ const empty = (): PackageForm => ({
 
 /** La lista de paquetes es la pestaña por defecto de Micas; se pide explícita por si cambia. */
 const LIST = ['/micas'];
-const LIST_QUERY = { tab: 'paquetes' };
+const LIST_QUERY = { pestana: 'paquetes' };
 
 /** Alta (/micas/paquetes/nuevo) y edición (/micas/paquetes/:packageId/editar) de un paquete de micas. */
 @Component({

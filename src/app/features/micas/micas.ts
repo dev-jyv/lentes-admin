@@ -20,11 +20,11 @@ type Tab = 'packages' | 'treatments';
   `,
 })
 export default class Micas {
+  /** `?pestana=tratamientos` abre esa pestaña (p. ej. al volver del formulario de un tratamiento). */
+  readonly pestana = input<string>();
   protected readonly tabs: { value: Tab; label: string }[] = [
     { value: 'packages', label: t('micas.tabs.packages') },
     { value: 'treatments', label: t('micas.tabs.treatments') },
   ];
-  /** `?tab=paquetes|tratamientos`: la pestaña a la que vuelve un formulario al guardar o cancelar. */
-  readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
-  protected readonly tab = linkedSignal<Tab>(() => (this.tabParam() === 'tratamientos' ? 'treatments' : 'packages'));
+  protected readonly tab = linkedSignal<Tab>(() => (this.pestana() === 'tratamientos' ? 'treatments' : 'packages'));
 }

@@ -13,21 +13,21 @@ async function setup(tab?: string) {
     ],
   });
   const fixture = TestBed.createComponent(Micas);
-  if (tab) fixture.componentRef.setInput('tab', tab);
+  if (tab) fixture.componentRef.setInput('pestana', tab);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const pressed = () => el.querySelector('.chip[aria-pressed=true]')?.textContent?.trim();
   return { el, pressed };
 }
 
-describe('Micas (pestaña desde ?tab=)', () => {
-  it('sin parámetro o con tab=paquetes abre los paquetes', async () => {
+describe('Micas (pestaña desde ?pestana=)', () => {
+  it('sin parámetro o con pestana=paquetes abre los paquetes', async () => {
     expect((await setup()).pressed()).toBe('Necesidades visuales');
     TestBed.resetTestingModule();
     expect((await setup('paquetes')).pressed()).toBe('Necesidades visuales');
   });
 
-  it('con tab=tratamientos abre los tratamientos', async () => {
+  it('con pestana=tratamientos abre los tratamientos', async () => {
     const { pressed, el } = await setup('tratamientos');
     expect(pressed()).toBe('Tratamientos');
     expect(el.textContent).toContain('Aún no hay tratamientos.');

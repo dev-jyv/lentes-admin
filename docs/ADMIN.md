@@ -93,7 +93,9 @@ Todo el admin usa el contrato real (`openapi/openapi.yaml`, copia de `lentes-api
     al editar un producto que ya lo tiene aparece como "(oculto)" y se conserva.
 17. **Micas (A8, SPEC 17).** La pantalla tiene dos pestañas. "Necesidades visuales" son los paquetes: admiten "Solo armazón" (`frame_only`)
     y una etiqueta opcional (máx. 24, p. ej. "Comprar en set"); si requiere receta lo decide la API (solo visión sencilla y progresiva).
-    "Tratamientos" se crean, editan, ordenan con botones y se desactivan con "Activo"; **no se borran** porque los pedidos los citan.
+    "Tratamientos" se crean y editan en `/micas/tratamientos/nuevo` y `/micas/tratamientos/:id/editar` (al volver, `/micas?pestana=tratamientos`),
+    se ordenan con botones, se activan o desactivan con el interruptor y se eliminan (lógico) con el bote, siempre con confirmación; la tabla muestra
+    "Creado por" y "Modificado por". Los pedidos conservan el tratamiento eliminado; en un carrito queda como no disponible.
     Cada uno pide nombre (máx. 60), slug, descripción opcional (máx. 160), ícono de un conjunto cerrado, etiqueta opcional, precio extra
     y al menos una necesidad (Sin graduación, Visión sencilla, Visión progresiva; nunca "Solo armazón"). Validación en `core/lens-treatments.ts`, con pruebas.
     Las etiquetas de necesidad son las de la tienda: "Solo armazón", "Sin graduación", "Visión sencilla", "Visión progresiva".
