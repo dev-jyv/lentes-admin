@@ -164,7 +164,7 @@ paths:
   /v1/brands:
     get:
       operationId: listBrands
-      summary: Lista de marcas
+      summary: Lista de marcas activas
       parameters:
         - name: category
           in: query
@@ -1818,9 +1818,26 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
   /v1/admin/brands:
+    get:
+      operationId: adminListBrands
+      summary: Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre
+      security:
+        - bearerAuth: [admin]
+      responses:
+        "200":
+          description: Marcas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminBrand" }
     post:
       operationId: adminCreateBrand
-      summary: Crea una marca
+      summary: Crea una marca (activa)
       security:
         - bearerAuth: [admin]
       requestBody:
@@ -1833,8 +1850,91 @@ paths:
           description: Marca creada
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Brand" }
+              schema: { $ref: "#/components/schemas/AdminBrand" }
         "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  /v1/admin/brands/{id}:
+    get:
+      operationId: adminGetBrand
+      summary: Una marca (404 si no existe o está eliminada)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Marca
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: adminUpdateBrand
+      summary: Cambia el nombre y el slug de una marca
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandInput" }
+      responses:
+        "200":
+          description: Marca actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetBrandActive
+      summary: Activa o desactiva una marca sin tocar sus demás datos
+      description: >-
+        Una marca inactiva deja de ofrecerse en la tienda (listado de marcas y filtros del catálogo) y al elegir marca
+        en el admin; sus productos no cambian y se siguen vendiendo si están activos.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Marca actualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBrand" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteBrand
+      summary: "Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si
+        tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes.
+        No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Marca eliminada
+        "404":
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
@@ -2515,6 +2615,7 @@ components:
         total: { type: integer }
         brands:
           type: array
+          description: Solo marcas activas; los productos de una marca inactiva cuentan en total y en los demás valores.
           items:
             type: object
             required: [slug, name, count]
@@ -2736,6 +2837,14 @@ components:
           properties:
             id: { type: string, format: uuid }
             is_default: { type: boolean }
+    AdminBrand:
+      allOf:
+        - $ref: "#/components/schemas/Brand"
+        - $ref: "#/components/schemas/AuditInfo"
+        - type: object
+          required: [active]
+          properties:
+            active: { type: boolean }
     BrandInput:
       type: object
       required: [name, slug]

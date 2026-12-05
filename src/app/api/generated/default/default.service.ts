@@ -27,11 +27,13 @@ import type {
   ActiveInput,
   Address,
   AddressInput,
+  AdminBrand,
   AdminCreateBannerImageUploadUrlBody,
   AdminHomeBanner,
   AdminImportVariants200,
   AdminLensPackage,
   AdminLensTreatment,
+  AdminListBrands200,
   AdminListHomeBanners200,
   AdminListHomeFeatured200,
   AdminListHomeFeaturedParams,
@@ -66,7 +68,6 @@ import type {
   AdminSetHomeFeaturedBody,
   AdminVariant,
   AuthSession,
-  Brand,
   BrandInput,
   Cart,
   CartItemInput,
@@ -436,7 +437,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Lista de marcas
+ * @summary Lista de marcas activas
  */
  listBrands<TData = ListBrands200>(params?: ListBrandsParams, options?: HttpClientBodyOptions): Observable<TData>;
  listBrands<TData = ListBrands200>(params?: ListBrandsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -3020,12 +3021,45 @@ export class DefaultService {
     );
   }
 /**
- * @summary Crea una marca
+ * @summary Marcas, incluidas las inactivas (nunca las eliminadas), ordenadas por nombre
  */
- adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
- adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- adminCreateBrand<TData = Brand>(brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
-  adminCreateBrand<TData = Brand>(
+ adminListBrands<TData = AdminListBrands200>( options?: HttpClientBodyOptions): Observable<TData>;
+ adminListBrands<TData = AdminListBrands200>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminListBrands<TData = AdminListBrands200>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminListBrands<TData = AdminListBrands200>(
+     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/brands`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/brands`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/brands`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Crea una marca (activa)
+ */
+ adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminCreateBrand<TData = AdminBrand>(brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminCreateBrand<TData = AdminBrand>(
     brandInput: BrandInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
       return this.http.post<TData>(
@@ -3050,6 +3084,154 @@ export class DefaultService {
     return this.http.post<TData>(
       `/v1/admin/brands`,
       brandInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Una marca (404 si no existe o está eliminada)
+ */
+ adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetBrand<TData = AdminBrand>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetBrand<TData = AdminBrand>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/brands/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/brands/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/brands/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Cambia el nombre y el slug de una marca
+ */
+ adminUpdateBrand<TData = AdminBrand>(id: string,
+    brandInput: BrandInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminUpdateBrand<TData = AdminBrand>(id: string,
+    brandInput: BrandInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminUpdateBrand<TData = AdminBrand>(id: string,
+    brandInput: BrandInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminUpdateBrand<TData = AdminBrand>(
+    id: string,
+    brandInput: BrandInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+      `/v1/admin/brands/${id}`,
+      brandInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+      `/v1/admin/brands/${id}`,
+      brandInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.put<TData>(
+      `/v1/admin/brands/${id}`,
+      brandInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Una marca inactiva deja de ofrecerse en la tienda (listado de marcas y filtros del catálogo) y al elegir marca en el admin; sus productos no cambian y se siguen vendiendo si están activos.
+ * @summary Activa o desactiva una marca sin tocar sus demás datos
+ */
+ adminSetBrandActive<TData = AdminBrand>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetBrandActive<TData = AdminBrand>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetBrandActive<TData = AdminBrand>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetBrandActive<TData = AdminBrand>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/brands/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/brands/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/brands/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * La marca se marca como eliminada y queda inactiva; su nombre y su slug quedan libres para otra marca. Si tiene productos no eliminados (activos o no) responde 409: hay que eliminarlos o cambiarlos de marca antes. No se puede deshacer desde la API.
+ * @summary Elimina una marca (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+ adminDeleteBrand<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminDeleteBrand<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminDeleteBrand<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminDeleteBrand<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/admin/brands/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/admin/brands/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/admin/brands/${id}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -3501,7 +3683,12 @@ export type AdminCreateCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminUpdateCatalogValueClientResult = NonNullable<CatalogValue>
 export type AdminDeleteCatalogValueClientResult = NonNullable<void>
 export type AdminReorderCatalogClientResult = NonNullable<AdminReorderCatalog200>
-export type AdminCreateBrandClientResult = NonNullable<Brand>
+export type AdminListBrandsClientResult = NonNullable<AdminListBrands200>
+export type AdminCreateBrandClientResult = NonNullable<AdminBrand>
+export type AdminGetBrandClientResult = NonNullable<AdminBrand>
+export type AdminUpdateBrandClientResult = NonNullable<AdminBrand>
+export type AdminSetBrandActiveClientResult = NonNullable<AdminBrand>
+export type AdminDeleteBrandClientResult = NonNullable<void>
 export type AdminListProductsClientResult = NonNullable<AdminListProducts200>
 export type AdminCreateProductClientResult = NonNullable<AdminProduct>
 export type AdminGetProductClientResult = NonNullable<AdminProduct>
