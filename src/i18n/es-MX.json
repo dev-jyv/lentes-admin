@@ -245,6 +245,8 @@
     "deleteFailed": "No se pudo eliminar la marca."
   },
   "pedidos": {
+    "results_one": "{{count}} pedido",
+    "results_other": "{{count}} pedidos",
     "folio": "Folio",
     "customer": "Cliente",
     "created": "Creado",
@@ -325,7 +327,8 @@
       "both": "Ambos"
     },
     "loadFailed": "No se pudo cargar el pedido.",
-    "updateFailed": "No se pudo cambiar el estado."
+    "updateFailed": "No se pudo cambiar el estado.",
+    "statusChanged": "Estado actualizado: {{status}}."
   },
   "recetas": {
     "doctor": "Dr(a). {{name}}",
@@ -342,6 +345,10 @@
     "empty": "No hay recetas en este estado.",
     "loadFailed": "No se pudieron cargar las recetas.",
     "pdMissing": "Captura la distancia pupilar.",
+    "pdRange": "La distancia pupilar debe estar entre {{min}} y {{max}} mm.",
+    "pdSaved": "Se guardó la distancia pupilar de {{email}}.",
+    "results_one": "{{count}} receta",
+    "results_other": "{{count}} recetas",
     "pdFailed": "No se pudo guardar la distancia pupilar.",
     "reviewFailed": "No se pudo guardar la revisión.",
     "tabs": {
@@ -400,6 +407,10 @@
     "main": "Principal",
     "position": "Posición {{position}}",
     "confirmDelete": "Sí, eliminar",
+    "deleteLabel": "Eliminar imagen {{position}}",
+    "confirmDeleteLabel": "Sí, eliminar la imagen {{position}}",
+    "keepLabel": "No, conservar la imagen {{position}}",
+    "deleted": "Se eliminó la imagen {{position}}.",
     "moveBefore": "Mover imagen {{position}} antes",
     "moveAfter": "Mover imagen {{position}} después",
     "empty": "Este producto aún no tiene imágenes.",

@@ -14,7 +14,7 @@ import { move } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { ReturnFocus } from '../../shared/focus';
+import { keepMoveFocus, ReturnFocus } from '../../shared/focus';
 import { BannerTable } from './banner-table';
 import { MosaicGrid, type MosaicCell } from './mosaic-grid';
 
@@ -136,7 +136,8 @@ export default class HomeContent implements OnInit {
   private readonly api = inject(DefaultService);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmDialog);
-  private readonly returnFocus = new ReturnFocus(inject(Injector));
+  private readonly injector = inject(Injector);
+  private readonly returnFocus = new ReturnFocus(this.injector);
   private readonly catalogs = inject(CatalogStore);
 
   protected readonly banners = signal<AdminHomeBanner[]>([]);
@@ -221,23 +222,25 @@ export default class HomeContent implements OnInit {
     return this.router.navigate(['/home/banners/nuevo'], { queryParams: { placement: BannerPlacement.mosaic, slot: cell.slot } });
   }
 
-  private async reorder(placement: BannerPlacement, ids: string[]) {
+  private async reorder(placement: BannerPlacement, ids: string[], dir: -1 | 1) {
+    const refocus = keepMoveFocus(this.injector, dir);
     try {
       await firstValueFrom(this.api.adminReorderHomeBanners({ placement, banner_ids: ids }));
       await this.loadBanners();
     } catch (e) {
       this.loadError.set(problemMessage(e, t('common.reorderFailed')));
     }
+    refocus();
   }
 
   protected shift(placement: BannerPlacement, index: number, dir: -1 | 1) {
-    return this.reorder(placement, reorderWithin(this.of(placement), () => true, index, dir));
+    return this.reorder(placement, reorderWithin(this.of(placement), () => true, index, dir), dir);
   }
 
   /** Las tarjetas se ordenan dentro de su menú; la API recibe todas las tarjetas de ambos menús. */
   protected shiftMenu(menu: ProductCategory, index: number, dir: -1 | 1) {
     const all = this.of(BannerPlacement.menu_card);
-    return this.reorder(BannerPlacement.menu_card, reorderWithin(all, (b) => b.menu === menu, index, dir));
+    return this.reorder(BannerPlacement.menu_card, reorderWithin(all, (b) => b.menu === menu, index, dir), dir);
   }
 
   /** Nombre visible de un banner: su título, o su celda si es una foto del mosaico. */
@@ -342,7 +345,9 @@ export default class HomeContent implements OnInit {
 
   protected shiftFeatured(index: number, dir: -1 | 1) {
     this.featuredOk.set(null);
+    const refocus = keepMoveFocus(this.injector, dir);
     this.featured.update((list) => move(list, index, dir));
+    refocus();
   }
 
   protected async saveFeatured() {

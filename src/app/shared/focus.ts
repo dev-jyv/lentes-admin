@@ -45,3 +45,24 @@ export class ReturnFocus {
     }, { injector: this.injector });
   }
 }
+
+/**
+ * Botones "Subir/Bajar" de una lista ordenable: al reordenar, la fila se mueve en el DOM y el botón queda
+ * deshabilitado mientras responde la API; en ambos casos el navegador manda el foco a <body> (WCAG 2.4.3).
+ * Llamar al pulsar (el foco está en el botón) y ejecutar lo que devuelve al terminar: el foco vuelve al mismo
+ * botón del elemento movido (se busca por su aria-label, que nombra al elemento) o, si quedó deshabilitado en
+ * un extremo de la lista, al de la dirección contraria.
+ */
+export function keepMoveFocus(injector: Injector, dir: -1 | 1): () => void {
+  const pressed = document.activeElement;
+  const label = pressed instanceof HTMLButtonElement ? pressed.getAttribute('aria-label') : null;
+  return () => {
+    if (!label) return;
+    afterNextRender(() => {
+      const same = document.querySelector<HTMLButtonElement>(`button[aria-label="${label.replace(/["\\]/g, "\\$&")}"]`);
+      const other = (dir < 0 ? same?.nextElementSibling : same?.previousElementSibling) as HTMLButtonElement | null | undefined;
+      const target = same && !same.disabled ? same : other instanceof HTMLButtonElement && !other.disabled ? other : null;
+      if (target && document.activeElement !== target) target.focus();
+    }, { injector });
+  };
+}

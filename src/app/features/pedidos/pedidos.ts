@@ -31,6 +31,8 @@ import { OrderStatusBadge } from '../../shared/order-status-badge';
     </div>
 
     @if (error()) { <p role="alert" class="alert-error mb-4">{{ error() }}</p> }
+    <!-- Al filtrar o cargar más, la lista cambia sin mover el foco: se anuncia cuántos pedidos hay (WCAG 4.1.3). -->
+    <p role="status" class="sr-only">{{ notice() }}</p>
 
     <div class="panel overflow-hidden">
       <!-- Escritorio: tabla. -->
@@ -105,6 +107,7 @@ export default class Pedidos implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly status = signal<OrderStatus | ''>('');
+  protected readonly notice = signal('');
   protected readonly skeleton = [1, 2, 3, 4, 5];
   private seq = 0;
 
@@ -126,13 +129,14 @@ export default class Pedidos implements OnInit {
   protected filter(value: OrderStatus | '') {
     this.status.set(value);
     void this.router.navigate([], { queryParams: { estado: value || null }, replaceUrl: true });
-    return this.load(false);
+    return this.load(false, true);
   }
 
-  protected async load(more: boolean) {
+  protected async load(more: boolean, announce = more) {
     // Si cambian el filtro antes de que responda la consulta anterior, gana la última.
     const id = ++this.seq;
     this.loading.set(true);
+    this.notice.set('');
     if (!more) this.orders.set([]);
     try {
       const status = this.status();
@@ -147,6 +151,7 @@ export default class Pedidos implements OnInit {
       this.orders.update((list) => (more ? [...list, ...res.items] : res.items));
       this.nextCursor.set(res.next_cursor ?? null);
       this.error.set(null);
+      if (announce) this.notice.set(t('pedidos.results', { count: this.orders().length }));
     } catch (e) {
       if (id === this.seq) this.error.set(problemMessage(e, t('pedidos.loadFailed')));
     } finally {

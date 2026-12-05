@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { AdminPrescription, RxStatus } from '../../api/generated/model';
 import { formatDate, formatDateTime } from '../../core/format';
+import { parsePd, PD_MAX, PD_MIN } from '../../core/pd';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { focusAfterRender, pageHeading } from '../../shared/focus';
@@ -26,6 +27,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
       }
     </div>
     @if (error()) { <p role="alert" class="alert-error mb-4">{{ error() }}</p> }
+    <p role="status" class="sr-only">{{ notice() }}</p>
     <ul class="panel divide-y divide-border">
       @for (r of items(); track r.id) {
         <li class="space-y-4 p-4 text-sm sm:p-5">
@@ -62,13 +64,17 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
             </tbody>
           </table>
           @if (r.kind === 'glasses') {
-            <form class="flex flex-wrap items-end gap-2" (submit)="savePd($event, r)">
-              <div>
-                <label [attr.for]="'pd-' + r.id" class="field-label">{{ 'recetas.pdLabel' | t }}</label>
-                <input [id]="'pd-' + r.id" type="number" step="0.1" min="40" max="80" class="field w-28" [value]="r.pd_mm ?? ''" (input)="pd.set(val($event))" />
+            <!-- Estado por receta: lo capturado y el error de una fila no se mezclan con los de otra. -->
+            <form class="space-y-1.5" novalidate (submit)="savePd($event, r)">
+              <label [attr.for]="'pd-' + r.id" class="field-label">{{ 'recetas.pdLabel' | t }}</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <input [id]="'pd-' + r.id" type="text" inputmode="decimal" autocomplete="off" class="field w-28"
+                  [value]="pdValue(r)" (input)="setPd(r.id, val($event))"
+                  [attr.aria-invalid]="pdErrors()[r.id] ? true : null" [attr.aria-describedby]="pdDescribedBy(r)" />
+                <button type="submit" class="btn btn-secondary" [disabled]="busy()">{{ 'common.save' | t }}</button>
               </div>
-              <button type="submit" class="btn btn-secondary" [disabled]="busy()">{{ 'common.save' | t }}</button>
-              @if (!r.pd_mm) { <span class="w-full text-xs text-muted-foreground">{{ 'recetas.pdRequired' | t }}</span> }
+              @if (pdErrors()[r.id]; as err) { <p [id]="'pd-error-' + r.id" role="alert" class="field-error">{{ err }}</p> }
+              @if (!r.pd_mm) { <p [id]="'pd-hint-' + r.id" class="field-hint mt-0">{{ 'recetas.pdRequired' | t }}</p> }
             </form>
           }
           @if (r.status === 'rejected' && r.reject_reason) { <p class="alert-error">{{ 'recetas.reason' | t: { reason: r.reject_reason } }}</p> }
@@ -115,10 +121,15 @@ export default class Recetas implements OnInit {
     return this.load();
   }
 
-  protected select(t: RxStatus) {
-    this.tab.set(t);
+  protected select(status: RxStatus) {
+    this.tab.set(status);
     this.rejecting.set(null);
-    return this.load();
+    this.pdErrors.set({});
+    this.notice.set('');
+    // La lista cambia sin mover el foco: se anuncia cuántas recetas hay en la pestaña (WCAG 4.1.3).
+    return this.load().then(() => {
+      if (!this.error()) this.notice.set(t('recetas.results', { count: this.items().length }));
+    });
   }
 
   private async load() {
@@ -131,21 +142,49 @@ export default class Recetas implements OnInit {
     }
   }
 
-  protected readonly pd = signal('');
+  /** Distancia pupilar capturada y su error, por id de receta (antes un solo valor compartido entre filas). */
+  protected readonly pdDrafts = signal<Record<string, string>>({});
+  protected readonly pdErrors = signal<Record<string, string>>({});
+  /** Aviso para lectores de pantalla tras guardar una distancia pupilar. */
+  protected readonly notice = signal('');
 
+  protected pdValue(r: AdminPrescription): string {
+    return this.pdDrafts()[r.id] ?? (r.pd_mm != null ? String(r.pd_mm) : '');
+  }
+
+  protected setPd(id: string, value: string) {
+    this.pdDrafts.update((d) => ({ ...d, [id]: value }));
+    if (this.pdErrors()[id]) this.setPdError(id, null);
+  }
+
+  protected pdDescribedBy(r: AdminPrescription): string | null {
+    const ids = [this.pdErrors()[r.id] ? 'pd-error-' + r.id : '', r.pd_mm ? '' : 'pd-hint-' + r.id].filter(Boolean);
+    return ids.length ? ids.join(' ') : null;
+  }
+
+  private setPdError(id: string, message: string | null) {
+    this.pdErrors.update(({ [id]: _, ...rest }) => (message ? { ...rest, [id]: message } : rest));
+  }
+
+  // El error queda junto a su campo (aria-invalid + aria-describedby) y se anuncia (role="alert"); antes salía
+  // arriba de la lista, lejos de la receta, y sin decir a cuál correspondía (WCAG 3.3.1, 1.3.1).
   protected async savePd(event: Event, r: AdminPrescription) {
     event.preventDefault();
     if (this.busy()) return;
-    const value = Number(this.pd());
-    if (!this.pd() || Number.isNaN(value)) return this.error.set(t('recetas.pdMissing'));
+    this.notice.set('');
+    const parsed = parsePd(this.pdValue(r));
+    if (!parsed.ok) {
+      return this.setPdError(r.id, t(parsed.error === 'missing' ? 'recetas.pdMissing' : 'recetas.pdRange', { min: PD_MIN, max: PD_MAX }));
+    }
     this.busy.set(true);
-    this.error.set(null);
+    this.setPdError(r.id, null);
     try {
-      await firstValueFrom(this.api.adminReviewPrescription(r.id, { pd_mm: value }));
-      this.pd.set('');
+      await firstValueFrom(this.api.adminReviewPrescription(r.id, { pd_mm: parsed.value }));
+      this.pdDrafts.update(({ [r.id]: _, ...rest }) => rest);
       await this.load();
+      this.notice.set(t('recetas.pdSaved', { email: r.customer_email }));
     } catch (e) {
-      this.error.set(problemMessage(e, t('recetas.pdFailed')));
+      this.setPdError(r.id, problemMessage(e, t('recetas.pdFailed')));
     } finally {
       this.busy.set(false);
     }

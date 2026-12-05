@@ -119,4 +119,18 @@ describe('Paquetes de micas (lista)', () => {
     expect(adminReorderLensPackages).toHaveBeenCalledWith({ package_ids: ['b', 'a'] });
     expect(el.querySelector('tbody tr')!.textContent).toContain('B');
   });
+
+  it('tras reordenar, el foco sigue en el paquete movido (y no cae en <body>)', async () => {
+    const items = [pkg('a', 'A'), pkg('b', 'B')];
+    const adminReorderLensPackages = vi.fn(() => of({ items: [items[1], items[0]] }));
+    const { el, settle } = await setup({ adminReorderLensPackages }, true, items);
+    document.body.appendChild(el);
+    const down = el.querySelector<HTMLButtonElement>('button[aria-label="Bajar A"]')!;
+    down.focus();
+    down.click();
+    await settle();
+    // A quedó al final: "Bajar A" está deshabilitado, así que el foco pasa a "Subir A".
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Subir A');
+    el.remove();
+  });
 });

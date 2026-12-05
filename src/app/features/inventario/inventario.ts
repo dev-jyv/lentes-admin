@@ -52,8 +52,8 @@ import { ReturnFocus } from '../../shared/focus';
                 <span class="pill font-semibold tabular-nums" [class]="v.available <= 0 ? 'bg-destructive/10 text-destructive' : 'bg-sun-soft'">{{ v.available }}</span>
               </td>
               <td class="actions">
-                <button type="button" class="link" (click)="openAdjust(v)">{{ 'inventario.adjust' | t }}</button>
-                <a class="link" [routerLink]="['/productos', v.product_id, 'variantes']">{{ 'inventario.variants' | t }}</a>
+                <button type="button" class="link" (click)="openAdjust(v)">{{ 'inventario.adjust' | t }}<span class="sr-only"> {{ v.sku }}</span></button>
+                <a class="link" [routerLink]="['/productos', v.product_id, 'variantes']">{{ 'inventario.variants' | t }}<span class="sr-only"> {{ v.product_name }}</span></a>
               </td>
             </tr>
           } @empty { <tr><td colspan="6" class="empty">{{ 'inventario.empty' | t }}</td></tr> }

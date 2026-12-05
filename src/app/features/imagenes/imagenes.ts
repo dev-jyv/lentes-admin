@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, inject, Injector, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
@@ -7,6 +7,7 @@ import type { ProductImageAdmin } from '../../api/generated/model';
 import { IMAGE_TYPES, move, validateImage, type ImageType } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
+import { focusAfterRender, keepMoveFocus, pageHeading } from '../../shared/focus';
 
 @Component({
   selector: 'app-imagenes',
@@ -26,6 +27,7 @@ import { t, TPipe } from '../../core/i18n';
       @if (busy()) { <p role="status" class="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><span class="size-3 animate-pulse rounded-full bg-primary" aria-hidden="true"></span>{{ 'imagenes.uploading' | t }}</p> }
     </div>
     @if (loadError()) { <p role="alert" class="alert-error mb-4">{{ loadError() }}</p> }
+    <p role="status" class="sr-only">{{ notice() }}</p>
     @if (errors().length) {
       <ul role="alert" class="alert-error mb-4 list-disc pl-8">@for (e of errors(); track $index) { <li>{{ e }}</li> }</ul>
     }
@@ -37,14 +39,14 @@ import { t, TPipe } from '../../core/i18n';
           <p class="px-1 text-xs text-muted-foreground">@if (first) { <span class="pill bg-secondary font-semibold text-foreground">{{ 'imagenes.main' | t }}</span> } @else { {{ 'imagenes.position' | t: { position: i + 1 } }} }</p>
           @if (confirming() === img.id) {
             <div class="flex flex-wrap gap-1.5 px-1">
-              <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="remove(img)">{{ 'imagenes.confirmDelete' | t }}</button>
-              <button type="button" class="btn btn-secondary btn-sm" (click)="confirming.set(null)">{{ 'common.no' | t }}</button>
+              <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" [attr.aria-label]="'imagenes.confirmDeleteLabel' | t: { position: i + 1 }" (click)="remove(img, i)">{{ 'imagenes.confirmDelete' | t }}</button>
+              <button type="button" [id]="'img-keep-' + img.id" class="btn btn-secondary btn-sm" [attr.aria-label]="'imagenes.keepLabel' | t: { position: i + 1 }" (click)="cancelDelete(img.id)">{{ 'common.no' | t }}</button>
             </div>
           } @else {
             <div class="flex flex-wrap gap-1.5 px-1">
               <button type="button" class="btn btn-secondary btn-icon" [disabled]="first || busy()" [attr.aria-label]="'imagenes.moveBefore' | t: { position: i + 1 }" (click)="shift(i, -1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
               <button type="button" class="btn btn-secondary btn-icon" [disabled]="last || busy()" [attr.aria-label]="'imagenes.moveAfter' | t: { position: i + 1 }" (click)="shift(i, 1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
-              <button type="button" class="btn btn-secondary btn-sm" (click)="confirming.set(img.id)">{{ 'common.delete' | t }}</button>
+              <button type="button" [id]="'img-del-' + img.id" class="btn btn-secondary btn-sm" [attr.aria-label]="'imagenes.deleteLabel' | t: { position: i + 1 }" (click)="askDelete(img.id)">{{ 'common.delete' | t }}</button>
             </div>
           }
         </li>
@@ -62,6 +64,8 @@ export default class Imagenes implements OnInit {
   protected readonly errors = signal<string[]>([]);
   protected readonly loadError = signal<string | null>(null);
   protected readonly confirming = signal<string | null>(null);
+  protected readonly notice = signal('');
+  private readonly injector = inject(Injector);
   protected readonly accept = IMAGE_TYPES.join(',');
 
   ngOnInit() {
@@ -106,6 +110,7 @@ export default class Imagenes implements OnInit {
   protected async shift(index: number, dir: -1 | 1) {
     if (this.busy()) return;
     const ids = move(this.images().map((i) => i.id), index, dir);
+    const refocus = keepMoveFocus(this.injector, dir);
     this.busy.set(true);
     try {
       this.images.set((await firstValueFrom(this.api.adminReorderProductImages(this.productId(), { image_ids: ids }))).items);
@@ -113,16 +118,32 @@ export default class Imagenes implements OnInit {
       this.errors.set([problemMessage(e, t('common.reorderFailed'))]);
     } finally {
       this.busy.set(false);
+      refocus();
     }
   }
 
-  protected async remove(img: ProductImageAdmin) {
+  // La confirmación reemplaza los botones de la imagen: el foco va a "No" (lo seguro) y, al cancelar, vuelve a
+  // "Eliminar"; tras eliminar, al título (sin esto quedaba en <body>, WCAG 2.4.3).
+  protected askDelete(id: string) {
+    this.confirming.set(id);
+    focusAfterRender(this.injector, () => document.getElementById('img-keep-' + id));
+  }
+
+  protected cancelDelete(id: string) {
+    this.confirming.set(null);
+    focusAfterRender(this.injector, () => document.getElementById('img-del-' + id) ?? pageHeading());
+  }
+
+  protected async remove(img: ProductImageAdmin, index: number) {
     if (this.busy()) return;
     this.busy.set(true);
+    this.notice.set('');
     try {
       await firstValueFrom(this.api.adminDeleteProductImage(this.productId(), img.id));
       this.confirming.set(null);
       await this.load();
+      this.notice.set(t('imagenes.deleted', { position: index + 1 }));
+      focusAfterRender(this.injector, pageHeading);
     } catch (e) {
       this.errors.set([problemMessage(e, t('imagenes.deleteFailed'))]);
     } finally {
