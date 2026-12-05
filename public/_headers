@@ -1,8 +1,16 @@
 # Cabeceras del panel (Workers static assets). Evitan que otro sitio enmarque el panel con la sesión abierta
-# (clickjacking), el sniffing de tipos y la fuga del referrer. La CSP completa (script/style/connect) queda pendiente
-# de probar contra el build de Angular; por ahora solo restringe frame-ancestors.
+# (clickjacking), el sniffing de tipos y la fuga del referrer, y limitan de dónde se cargan estilos, fuentes,
+# imágenes y a qué orígenes se conecta la app.
+#
+# script-src NO va aquí: el build de producción (`security.autoCsp` en angular.json) mete en index.html un
+# <meta> CSP con el hash de cada script inline. Por eso esta cabecera tampoco lleva default-src: sería el
+# respaldo de script-src y bloquearía esos scripts. Las dos políticas se aplican a la vez.
+#
+# connect-src: la API y las URLs prefirmadas de R2 a las que se suben imágenes. img-src: el bucket público de
+# R2 y blob: para la vista previa antes de subir. Si cambia la API o el bucket, actualizar aquí y en
+# src/environments/environment.ts.
 /*
-  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Content-Security-Policy: style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://pub-90197bf5a56f40bdb2590bcead9006d4.r2.dev; connect-src 'self' https://lentes-api-production.up.railway.app https://*.r2.cloudflarestorage.com; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
