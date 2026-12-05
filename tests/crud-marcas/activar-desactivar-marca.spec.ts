@@ -1,13 +1,13 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, rowBySwitch, expectToggleFlow } from '../support/crud';
+import { test, expect, reload, open, rowBySwitch, expectToggleFlow } from '../support/crud';
 
 const PATCH = (id: string) => ({ method: 'PATCH', path: new RegExp(`^/v1/admin/brands/${id}$`) });
 
 test.describe('Marcas', () => {
   test('Desactivar y activar con el interruptor (Cancelar y Escape no cambian nada)', async ({ page, crud }) => {
     const brand = await crud.brand();
-    await page.goto('/marcas');
+    await open(page, '/marcas');
 
     // 1. Desactivar: Cancelar, Escape y luego confirmar.
     await expectToggleFlow(page, {
@@ -21,7 +21,7 @@ test.describe('Marcas', () => {
     await expect(rowBySwitch(page, `Activa: ${brand.name}`)).toContainText('Inactivo');
 
     // Persiste al recargar.
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('switch', { name: `Activa: ${brand.name}`, exact: true })).not.toBeChecked({ timeout: 20_000 });
 
     // 2. Activar de nuevo.

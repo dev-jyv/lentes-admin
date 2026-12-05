@@ -1,12 +1,12 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, PREFIX, stamp, adminEmail, rowBySwitch, expectCreatedOnly, expectModified, notice } from '../support/crud';
+import { test, expect, reload, open, PREFIX, stamp, adminEmail, rowBySwitch, expectCreatedOnly, expectModified, notice } from '../support/crud';
 
 test.describe('Marcas', () => {
   test('Editar una marca por su ruta (con recarga directa) y ver «Modificado por»', async ({ page, crud }) => {
     const brand = await crud.brand();
 
-    await page.goto('/marcas');
+    await open(page, '/marcas');
     const row = rowBySwitch(page, `Activa: ${brand.name}`);
     await expectCreatedOnly(row);
 
@@ -15,7 +15,7 @@ test.describe('Marcas', () => {
     await expect(page).toHaveURL(new RegExp(`/marcas/${brand.id}/editar$`));
 
     // 2. Recarga directa: el formulario se vuelve a pintar con la marca y su auditoría.
-    await page.reload();
+    await reload(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Editar marca' })).toBeVisible();
     const form = page.locator('form');
     const nombre = form.getByRole('textbox', { name: 'Nombre' });
@@ -39,7 +39,7 @@ test.describe('Marcas', () => {
     await expect(rowBySwitch(page, `Activa: ${brand.name}`)).toHaveCount(0);
 
     // Y el formulario lo dice también.
-    await page.goto(`/marcas/${brand.id}/editar`);
+    await open(page, `/marcas/${brand.id}/editar`);
     await expect(page.getByText(`Modificado por ${adminEmail()} el`)).toBeVisible({ timeout: 20_000 });
   });
 });

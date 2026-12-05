@@ -227,7 +227,10 @@ export const test = base.extend<{ crud: Crud }, { crudSweep: void }>({
     { scope: 'worker', auto: true, timeout: 120_000 },
   ],
 
-  crud: async ({ adminApi }, use) => {
+  // La sesión se restaura con POST /v1/auth/refresh y el fixture reintenta los 503 (límite de Supabase) con espera
+  // creciente; con varias suites a la vez, la primera carga puede tardar más de un minuto. Se da margen a la prueba.
+  crud: async ({ adminApi }, use, testInfo) => {
+    testInfo.setTimeout(Math.max(testInfo.timeout, 180_000));
     const crud = makeCrud(adminApi.token);
     await use(crud);
     await crud.sweep();
@@ -235,6 +238,21 @@ export const test = base.extend<{ crud: Crud }, { crudSweep: void }>({
 });
 
 // ---- Pantallas ----
+
+/** Espera de la primera carga: la app no pinta nada hasta restaurar la sesión (ver arriba). */
+const APP_READY_MS = 90_000;
+
+/** Abre una ruta del panel y espera a que la app pinte su H1 (sesión restaurada). */
+export async function open(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: APP_READY_MS });
+}
+
+/** Recarga la página y espera el H1, igual que `open`. */
+export async function reload(page: Page): Promise<void> {
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: APP_READY_MS });
+}
 
 /** Correo del administrador de las pruebas (lo que muestran «Creado por» y «Modificado por»). */
 export const adminEmail = () => {

@@ -1,6 +1,6 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, PREFIX, stamp, rowBySwitch, expectCreatedOnly, notice } from '../support/crud';
+import { test, expect, reload, open, PREFIX, stamp, rowBySwitch, expectCreatedOnly, notice } from '../support/crud';
 
 test.describe('Marcas', () => {
   test('Crear una marca por su ruta y verla en la lista con «Creado por»', async ({ page, crud }) => {
@@ -8,7 +8,7 @@ test.describe('Marcas', () => {
     const slug = name.toLowerCase().replace(/\s+/g, '-');
 
     // 1. Lista → "Nueva marca" abre /marcas/nueva.
-    await page.goto('/marcas');
+    await open(page, '/marcas');
     await page.getByRole('link', { name: 'Nueva marca' }).click();
     await expect(page).toHaveURL(/\/marcas\/nueva$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Nueva marca' })).toBeVisible();
@@ -33,7 +33,7 @@ test.describe('Marcas', () => {
     await expectCreatedOnly(row);
 
     // Al recargar sigue ahí.
-    await page.reload();
+    await reload(page);
     await expect(rowBySwitch(page, `Activa: ${name}`)).toBeVisible({ timeout: 20_000 });
     void crud; // el fixture la elimina al terminar
   });

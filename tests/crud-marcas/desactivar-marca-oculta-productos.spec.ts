@@ -1,6 +1,6 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, rowBySwitch } from '../support/crud';
+import { test, expect, open, rowBySwitch } from '../support/crud';
 
 test.describe('Marcas', () => {
   test('Desactivar una marca oculta sus productos en la tienda y reactivarla los devuelve', async ({ page, crud }) => {
@@ -19,7 +19,7 @@ test.describe('Marcas', () => {
     expect(await detailStatus()).toBe(200);
 
     // 1. Desactivar la marca desde la lista.
-    await page.goto('/marcas');
+    await open(page, '/marcas');
     const sw = rowBySwitch(page, `Activa: ${brand.name}`).getByRole('switch');
     await sw.click();
     await page.getByRole('dialog', { name: '¿Desactivar la marca?' }).getByRole('button', { name: 'Desactivar' }).click();

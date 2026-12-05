@@ -1,13 +1,13 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, rowBySwitch } from '../support/crud';
+import { test, expect, open, rowBySwitch } from '../support/crud';
 
 test.describe('Marcas', () => {
   test('Eliminar una marca con productos: 409 y aviso de qué hacer', async ({ page, crud }) => {
     const brand = await crud.brand();
     await crud.product(brand);
 
-    await page.goto('/marcas');
+    await open(page, '/marcas');
     const row = rowBySwitch(page, `Activa: ${brand.name}`);
     await expect(row).toBeVisible({ timeout: 20_000 });
 

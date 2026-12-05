@@ -1,6 +1,6 @@
 // spec: specs/crud-catalogo.md
 // seed: tests/seed.spec.ts
-import { test, expect, PREFIX, stamp, countRequests } from '../support/crud';
+import { test, expect, open, PREFIX, stamp, countRequests } from '../support/crud';
 
 const isWrite = (r: { method(): string; url(): string }) =>
   ['POST', 'PUT'].includes(r.method()) && new URL(r.url()).pathname.startsWith('/v1/admin/brands');
@@ -8,7 +8,7 @@ const isWrite = (r: { method(): string; url(): string }) =>
 test.describe('Marcas', () => {
   test('Validaciones: obligatorios en el cliente', async ({ page }) => {
     const writes = countRequests(page, isWrite);
-    await page.goto('/marcas/nueva');
+    await open(page, '/marcas/nueva');
     const form = page.locator('form');
 
     // 1. Guardar vacío.
@@ -37,7 +37,7 @@ test.describe('Marcas', () => {
     const otra = await crud.brand();
 
     // 1. Alta con el nombre de otra marca (slug distinto).
-    await page.goto('/marcas/nueva');
+    await open(page, '/marcas/nueva');
     const form = page.locator('form');
     await form.getByRole('textbox', { name: 'Nombre' }).fill(existente.name);
     await form.getByRole('textbox', { name: 'Slug (URL)' }).fill(`e2e-crud-dup-${stamp()}`);
@@ -52,7 +52,7 @@ test.describe('Marcas', () => {
     await expect(form.getByRole('button', { name: 'Guardar' })).toBeEnabled();
 
     // 2. Edición con el slug de otra marca.
-    await page.goto(`/marcas/${otra.id}/editar`);
+    await open(page, `/marcas/${otra.id}/editar`);
     await expect(form.getByRole('textbox', { name: 'Nombre' })).toHaveValue(otra.name, { timeout: 20_000 });
     await form.getByRole('textbox', { name: 'Slug (URL)' }).fill(existente.slug);
     const put = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/v1/admin/brands/${otra.id}`);
