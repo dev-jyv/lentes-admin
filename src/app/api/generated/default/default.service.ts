@@ -24,6 +24,7 @@ import type {
 } from 'rxjs';
 
 import type {
+  ActiveInput,
   Address,
   AddressInput,
   AdminCreateBannerImageUploadUrlBody,
@@ -84,8 +85,11 @@ import type {
   Favorite,
   FavoriteMergeInput,
   GetCatalogFacetsParams,
+  GetCatalogsParams,
   GetHealth200,
   GetProductVariantParams,
+  GuestCheckoutInput,
+  GuestCheckoutResult,
   HomeBannerInput,
   HomeContent,
   ImageAddInput,
@@ -108,7 +112,10 @@ import type {
   MercadoPagoWebhookParams,
   MergeFavorites200,
   Order,
+  OrderLookupInput,
+  OrderLookupResult,
   OrderUpdate,
+  PostalCode,
   Prescription,
   PrescriptionInput,
   PrescriptionReview,
@@ -499,17 +506,53 @@ export class DefaultService {
     );
   }
 /**
- * Etiquetas, orden y muestras de color de los atributos de producto. Los valores ocultos no aparecen.
- * @summary Catálogos de atributos con sus valores activos
+ * Etiquetas, orden y muestras de color de los atributos de producto. Sin `include_hidden` los valores ocultos no aparecen. Con `include_hidden=true` aparecen también, con `active: false`, para que la tienda muestre la etiqueta y la muestra de color de un producto que todavía usa un valor oculto.
+ * @summary Catálogos de atributos con sus valores
  */
- getCatalogs<TData = PublicCatalogs>( options?: HttpClientBodyOptions): Observable<TData>;
- getCatalogs<TData = PublicCatalogs>( options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
- getCatalogs<TData = PublicCatalogs>( options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+ getCatalogs<TData = PublicCatalogs>(params?: GetCatalogsParams, options?: HttpClientBodyOptions): Observable<TData>;
+ getCatalogs<TData = PublicCatalogs>(params?: GetCatalogsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getCatalogs<TData = PublicCatalogs>(params?: GetCatalogsParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
   getCatalogs<TData = PublicCatalogs>(
-     options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    params?: GetCatalogsParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
     if (options?.observe === 'events') {
       return this.http.get<TData>(
       `/v1/catalogs`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/catalogs`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/catalogs`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+/**
+ * Público y cacheable un día. `404` si el catálogo no tiene el código; la tienda deja capturar la dirección a mano.
+ * @summary Estado, municipio y colonias de un código postal (catálogo de Correos de México)
+ */
+ getPostalCode<TData = PostalCode>(cp: string, options?: HttpClientBodyOptions): Observable<TData>;
+ getPostalCode<TData = PostalCode>(cp: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getPostalCode<TData = PostalCode>(cp: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getPostalCode<TData = PostalCode>(
+    cp: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/postal-codes/${cp}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       }
@@ -518,7 +561,7 @@ export class DefaultService {
 
     if (options?.observe === 'response') {
       return this.http.get<TData>(
-      `/v1/catalogs`,{
+      `/v1/postal-codes/${cp}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       }
@@ -526,7 +569,7 @@ export class DefaultService {
     }
 
     return this.http.get<TData>(
-      `/v1/catalogs`,{
+      `/v1/postal-codes/${cp}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -1209,6 +1252,164 @@ export class DefaultService {
     return this.http.post<TData>(
       `/v1/checkout`,
       checkoutInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
+ * guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
+ * Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
+ * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
+ * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+ * `503` si la compra como invitado o los pagos no están configurados.
+ * @summary Compra como invitado desde el carrito anónimo (SPEC 24 de lentes-web)
+ */
+ createGuestCheckout<TData = GuestCheckoutResult>(guestCheckoutInput: GuestCheckoutInput, options?: HttpClientBodyOptions): Observable<TData>;
+ createGuestCheckout<TData = GuestCheckoutResult>(guestCheckoutInput: GuestCheckoutInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ createGuestCheckout<TData = GuestCheckoutResult>(guestCheckoutInput: GuestCheckoutInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  createGuestCheckout<TData = GuestCheckoutResult>(
+    guestCheckoutInput: GuestCheckoutInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/checkout/guest`,
+      guestCheckoutInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/checkout/guest`,
+      guestCheckoutInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/checkout/guest`,
+      guestCheckoutInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Igual que `POST /v1/me/prescriptions/upload-url`, pero ligada al carrito anónimo de `X-Cart-Token`. La llave devuelta
+ * se manda en `POST /v1/checkout/guest` como `prescription_upload.r2_key`. `409` sin carrito.
+ * @summary URL prefirmada para que un invitado suba su receta
+ */
+ createGuestPrescriptionUploadUrl<TData = PrescriptionUpload>(prescriptionUploadInput: PrescriptionUploadInput, options?: HttpClientBodyOptions): Observable<TData>;
+ createGuestPrescriptionUploadUrl<TData = PrescriptionUpload>(prescriptionUploadInput: PrescriptionUploadInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ createGuestPrescriptionUploadUrl<TData = PrescriptionUpload>(prescriptionUploadInput: PrescriptionUploadInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  createGuestPrescriptionUploadUrl<TData = PrescriptionUpload>(
+    prescriptionUploadInput: PrescriptionUploadInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/guest/prescriptions/upload-url`,
+      prescriptionUploadInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/guest/prescriptions/upload-url`,
+      prescriptionUploadInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/guest/prescriptions/upload-url`,
+      prescriptionUploadInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * Sirve para pedidos de invitado y de cuenta. Exige un token de Turnstile y exactamente uno de `email` o `phone`.
+ * El correo se compara sin mayúsculas con el del invitado o el de la cuenta; el teléfono, por sus últimos 10 dígitos,
+ * con el del invitado o el de la dirección de envío. Si coincide devuelve `order_token` para
+ * `GET /v1/guest/orders/{id}`. `400` sin correo ni teléfono o con los dos. `403` CAPTCHA rechazado. `404` genérico si
+ * el folio no existe, el dato no coincide o el pedido se entregó hace más de 90 días. `429` más de 5 consultas por IP
+ * en una hora (cuentan todas). `503` si faltan `TURNSTILE_SECRET_KEY` u `ORDER_TOKEN_SECRET`.
+ * @summary Busca un pedido por folio y correo o teléfono, sin sesión (SPEC 27 de lentes-web)
+ */
+ lookupOrder<TData = OrderLookupResult>(orderLookupInput: OrderLookupInput, options?: HttpClientBodyOptions): Observable<TData>;
+ lookupOrder<TData = OrderLookupResult>(orderLookupInput: OrderLookupInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ lookupOrder<TData = OrderLookupResult>(orderLookupInput: OrderLookupInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  lookupOrder<TData = OrderLookupResult>(
+    orderLookupInput: OrderLookupInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/v1/orders/lookup`,
+      orderLookupInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/v1/orders/lookup`,
+      orderLookupInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/v1/orders/lookup`,
+      orderLookupInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+ * `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
+ * entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
+ * @summary Pedido con su enlace privado (invitado o cuenta)
+ */
+ getGuestOrder<TData = Order>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ getGuestOrder<TData = Order>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ getGuestOrder<TData = Order>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  getGuestOrder<TData = Order>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/guest/orders/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/guest/orders/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/guest/orders/${id}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -2855,7 +3056,7 @@ export class DefaultService {
     );
   }
 /**
- * @summary Productos, incluidos los inactivos
+ * @summary Productos, incluidos los inactivos (nunca los eliminados)
  */
  adminListProducts<TData = AdminListProducts200>(params?: AdminListProductsParams, options?: HttpClientBodyOptions): Observable<TData>;
  adminListProducts<TData = AdminListProducts200>(params?: AdminListProductsParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -2920,6 +3121,113 @@ export class DefaultService {
     return this.http.post<TData>(
       `/v1/admin/products`,
       productInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Un producto (404 si no existe o está eliminado)
+ */
+ adminGetProduct<TData = AdminProduct>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminGetProduct<TData = AdminProduct>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminGetProduct<TData = AdminProduct>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminGetProduct<TData = AdminProduct>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/v1/admin/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/v1/admin/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/v1/admin/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * @summary Activa o desactiva un producto sin tocar sus demás datos
+ */
+ adminSetProductActive<TData = AdminProduct>(id: string,
+    activeInput: ActiveInput, options?: HttpClientBodyOptions): Observable<TData>;
+ adminSetProductActive<TData = AdminProduct>(id: string,
+    activeInput: ActiveInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminSetProductActive<TData = AdminProduct>(id: string,
+    activeInput: ActiveInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminSetProductActive<TData = AdminProduct>(
+    id: string,
+    activeInput: ActiveInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.patch<TData>(
+      `/v1/admin/products/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.patch<TData>(
+      `/v1/admin/products/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.patch<TData>(
+      `/v1/admin/products/${id}`,
+      activeInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+/**
+ * El producto se marca como eliminado y queda inactivo; sus pedidos lo siguen mostrando. Su slug queda libre para otro producto. No se puede deshacer desde la API.
+ * @summary Elimina un producto (lógico: is_deleted; deja de verse en el admin y en la tienda)
+ */
+ adminDeleteProduct<TData = void>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ adminDeleteProduct<TData = void>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ adminDeleteProduct<TData = void>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  adminDeleteProduct<TData = void>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/v1/admin/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/v1/admin/products/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/v1/admin/products/${id}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }
@@ -3126,6 +3434,7 @@ export type ListProductsClientResult = NonNullable<ListProducts200>
 export type ListBrandsClientResult = NonNullable<ListBrands200>
 export type GetCatalogFacetsClientResult = NonNullable<CatalogFacets>
 export type GetCatalogsClientResult = NonNullable<PublicCatalogs>
+export type GetPostalCodeClientResult = NonNullable<PostalCode>
 export type GetHomeClientResult = NonNullable<HomeContent>
 export type GetProductClientResult = NonNullable<ProductDetail>
 export type GetProductVariantClientResult = NonNullable<Variant>
@@ -3145,6 +3454,10 @@ export type MergeFavoritesClientResult = NonNullable<MergeFavorites200>
 export type AddFavoriteClientResult = NonNullable<Favorite>
 export type RemoveFavoriteClientResult = NonNullable<void>
 export type CreateCheckoutClientResult = NonNullable<CheckoutResult>
+export type CreateGuestCheckoutClientResult = NonNullable<GuestCheckoutResult>
+export type CreateGuestPrescriptionUploadUrlClientResult = NonNullable<PrescriptionUpload>
+export type LookupOrderClientResult = NonNullable<OrderLookupResult>
+export type GetGuestOrderClientResult = NonNullable<Order>
 export type ListMyOrdersClientResult = NonNullable<ListMyOrders200>
 export type GetOrderClientResult = NonNullable<Order>
 export type ReorderOrderClientResult = NonNullable<ReorderResult>
@@ -3191,6 +3504,9 @@ export type AdminReorderCatalogClientResult = NonNullable<AdminReorderCatalog200
 export type AdminCreateBrandClientResult = NonNullable<Brand>
 export type AdminListProductsClientResult = NonNullable<AdminListProducts200>
 export type AdminCreateProductClientResult = NonNullable<AdminProduct>
+export type AdminGetProductClientResult = NonNullable<AdminProduct>
+export type AdminSetProductActiveClientResult = NonNullable<AdminProduct>
+export type AdminDeleteProductClientResult = NonNullable<void>
 export type AdminUpdateProductClientResult = NonNullable<AdminProduct>
 export type AdminListVariantsClientResult = NonNullable<AdminListVariants200>
 export type AdminCreateVariantClientResult = NonNullable<AdminVariant>

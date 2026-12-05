@@ -210,17 +210,49 @@ paths:
   /v1/catalogs:
     get:
       operationId: getCatalogs
-      summary: Catálogos de atributos con sus valores activos
-      description: Etiquetas, orden y muestras de color de los atributos de producto. Los valores ocultos no aparecen.
+      summary: Catálogos de atributos con sus valores
+      description: >-
+        Etiquetas, orden y muestras de color de los atributos de producto. Sin `include_hidden` los valores
+        ocultos no aparecen. Con `include_hidden=true` aparecen también, con `active: false`, para que la tienda
+        muestre la etiqueta y la muestra de color de un producto que todavía usa un valor oculto.
+      parameters:
+        - name: include_hidden
+          in: query
+          required: false
+          description: "`true`: incluye los valores ocultos, en su orden de `position`."
+          schema: { type: boolean, default: false }
       responses:
         "200":
-          description: Valores activos de cada catálogo, en su orden
+          description: Valores de cada catálogo, en su orden
           headers:
             Cache-Control:
               schema: { type: string, example: "public, s-maxage=300" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PublicCatalogs" }
+  /v1/postal-codes/{cp}:
+    get:
+      operationId: getPostalCode
+      summary: Estado, municipio y colonias de un código postal (catálogo de Correos de México)
+      description: Público y cacheable un día. `404` si el catálogo no tiene el código; la tienda deja capturar la dirección a mano.
+      parameters:
+        - name: cp
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9]{5}$" }
+      responses:
+        "200":
+          description: Datos del código postal
+          headers:
+            Cache-Control:
+              schema: { type: string, example: "public, max-age=86400" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostalCode" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   /v1/home:
     get:
       operationId: getHome
@@ -617,6 +649,123 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
         "502":
+          $ref: "#/components/responses/Problem"
+  /v1/checkout/guest:
+    post:
+      operationId: createGuestCheckout
+      summary: Compra como invitado desde el carrito anónimo (SPEC 24 de lentes-web)
+      description: |
+        Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
+        guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
+        Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
+        `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
+        sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+        `503` si la compra como invitado o los pagos no están configurados.
+      parameters:
+        - $ref: "#/components/parameters/CartToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuestCheckoutInput" }
+      responses:
+        "201":
+          description: Pedido creado; el invitado debe ir al init_point
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GuestCheckoutResult" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "502":
+          $ref: "#/components/responses/Problem"
+  /v1/guest/prescriptions/upload-url:
+    post:
+      operationId: createGuestPrescriptionUploadUrl
+      summary: URL prefirmada para que un invitado suba su receta
+      description: |
+        Igual que `POST /v1/me/prescriptions/upload-url`, pero ligada al carrito anónimo de `X-Cart-Token`. La llave devuelta
+        se manda en `POST /v1/checkout/guest` como `prescription_upload.r2_key`. `409` sin carrito.
+      parameters:
+        - $ref: "#/components/parameters/CartToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PrescriptionUploadInput" }
+      responses:
+        "200":
+          description: URL de subida
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrescriptionUpload" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "502":
+          $ref: "#/components/responses/Problem"
+  /v1/orders/lookup:
+    post:
+      operationId: lookupOrder
+      summary: Busca un pedido por folio y correo o teléfono, sin sesión (SPEC 27 de lentes-web)
+      description: |
+        Sirve para pedidos de invitado y de cuenta. Exige un token de Turnstile y exactamente uno de `email` o `phone`.
+        El correo se compara sin mayúsculas con el del invitado o el de la cuenta; el teléfono, por sus últimos 10 dígitos,
+        con el del invitado o el de la dirección de envío. Si coincide devuelve `order_token` para
+        `GET /v1/guest/orders/{id}`. `400` sin correo ni teléfono o con los dos. `403` CAPTCHA rechazado. `404` genérico si
+        el folio no existe, el dato no coincide o el pedido se entregó hace más de 90 días. `429` más de 5 consultas por IP
+        en una hora (cuentan todas). `503` si faltan `TURNSTILE_SECRET_KEY` u `ORDER_TOKEN_SECRET`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderLookupInput" }
+      responses:
+        "200":
+          description: Pedido encontrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderLookupResult" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "502":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  /v1/guest/orders/{id}:
+    get:
+      operationId: getGuestOrder
+      summary: Pedido con su enlace privado (invitado o cuenta)
+      description: |
+        `X-Order-Token` es el `order_token` del checkout de invitado (también va en los correos) o de
+        `POST /v1/orders/lookup`; sirve para pedidos de invitado y de cuenta. Sirve hasta 90 días después de la
+        entrega. Token, id o vigencia incorrectos responden `404` sin distinguir.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Order-Token
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Pedido con renglones congelados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404":
           $ref: "#/components/responses/Problem"
   /v1/me/orders:
     get:
@@ -1692,7 +1841,7 @@ paths:
   /v1/admin/products:
     get:
       operationId: adminListProducts
-      summary: Productos, incluidos los inactivos
+      summary: Productos, incluidos los inactivos (nunca los eliminados)
       security:
         - bearerAuth: [admin]
       parameters:
@@ -1743,6 +1892,58 @@ paths:
         "409":
           $ref: "#/components/responses/Problem"
   /v1/admin/products/{id}:
+    get:
+      operationId: adminGetProduct
+      summary: Un producto (404 si no existe o está eliminado)
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProduct" }
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: adminSetProductActive
+      summary: Activa o desactiva un producto sin tocar sus demás datos
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActiveInput" }
+      responses:
+        "200":
+          description: Producto actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminProduct" }
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: adminDeleteProduct
+      summary: "Elimina un producto (lógico: is_deleted; deja de verse en el admin y en la tienda)"
+      description: >-
+        El producto se marca como eliminado y queda inactivo; sus pedidos lo siguen mostrando. Su slug queda
+        libre para otro producto. No se puede deshacer desde la API.
+      security:
+        - bearerAuth: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Producto eliminado
+        "404":
+          $ref: "#/components/responses/Problem"
     put:
       operationId: adminUpdateProduct
       summary: "Reemplaza un producto (para retirarlo, active=false)"
@@ -2142,7 +2343,8 @@ components:
         slug: { type: string }
     ProductCategory:
       type: string
-      enum: [contact_lens, frame]
+      description: "`solution` son soluciones y gotas: sin graduación ni receta (ver docs/SOLUTIONS.md). El home solo acepta `contact_lens` y `frame`."
+      enum: [contact_lens, frame, solution]
     FrameShape:
       description: Código de un valor del catálogo `frame_shape` (ver `GET /v1/catalogs`). Los valores los administra el admin.
       type: string
@@ -2175,21 +2377,21 @@ components:
       type: string
       enum: [lens_type, replacement, frame_shape, frame_material, frame_rim, frame_gender, frame_color, frame_size, frame_include]
     CatalogEntry:
-      description: Valor visible de un catálogo, para la tienda.
+      description: Valor de un catálogo, para la tienda.
       type: object
-      required: [code, label]
+      required: [code, label, active]
       properties:
         code: { type: string, pattern: "^[a-z][a-z0-9_]{1,39}$" }
         label: { type: string, minLength: 1, maxLength: 40 }
         swatch: { type: string, description: "Solo en `frame_color`: `#rrggbb` o `conic-gradient(#rrggbb, #rrggbb, ...)`." }
+        active: { type: boolean, description: "`false`: oculto en filtros, facetas y opciones para asignaciones nuevas." }
     CatalogValue:
       allOf:
         - $ref: "#/components/schemas/CatalogEntry"
         - type: object
-          required: [position, active, system]
+          required: [position, system]
           properties:
             position: { type: integer }
-            active: { type: boolean, description: "`false`: oculto en filtros, facetas y opciones para asignaciones nuevas." }
             system: { type: boolean, description: "`true`: no se puede borrar." }
             product_count: { type: integer, description: "Productos que lo usan, activos o no. Un color cuenta armazones, no variantes." }
     CatalogValueInput:
@@ -2217,7 +2419,7 @@ components:
           type: array
           items: { type: string }
     PublicCatalogs:
-      description: Valores activos de cada catálogo, en su orden.
+      description: Valores de cada catálogo, en su orden; los ocultos solo con `include_hidden=true`.
       type: object
       required: [lens_type, replacement, frame_shape, frame_material, frame_rim, frame_gender, frame_color, frame_size, frame_include]
       properties:
@@ -2264,7 +2466,7 @@ components:
         progressive_eligible:
           type: boolean
           nullable: true
-          description: Solo lectura (no existe en FrameInput); calculado, no se guarda. `true` si `lens_height_mm` >= 28; `null` sin alto de mica.
+          description: Solo lectura (no existe en FrameInput); calculado, no se guarda. `true` si `lens_height_mm` >= 28; `null` sin alto de mica. Con `false`, el carrito rechaza paquetes `progressive` (400) y el checkout responde 409; con `null` se permiten.
         includes:
           description: Qué incluye el armazón; puede ser vacío.
           type: array
@@ -2416,7 +2618,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Product"
         - type: object
-          required: [images, options, frame_variants, lens_packages, lens_treatments, frame_lead_time_days]
+          required: [images, options, frame_variants, solution_variants, lens_packages, lens_treatments, frame_lead_time_days]
           properties:
             lens_packages:
               description: Paquetes de micas activos; vacío en lentes de contacto o con la venta de armazones desactivada.
@@ -2438,6 +2640,12 @@ components:
               description: Colores a la venta del armazón; vacío en lentes de contacto.
               type: array
               items: { $ref: "#/components/schemas/FrameVariant" }
+            solution_variants:
+              description: >-
+                Presentaciones a la venta de una solución (hoy una por producto); vacío en las demás categorías. Se agregan al
+                carrito con `POST /v1/cart/items` y `eye = both`, sin receta.
+              type: array
+              items: { $ref: "#/components/schemas/Variant" }
     Variant:
       type: object
       required: [id, sku, price_cents, available, in_stock, on_demand]
@@ -2486,6 +2694,23 @@ components:
         full_name: { type: string, nullable: true }
         phone: { type: string, nullable: true }
         marketing_opt_in: { type: boolean }
+    PostalCode:
+      type: object
+      required: [postal_code, state, municipality, neighborhoods]
+      properties:
+        postal_code: { type: string }
+        state: { type: string, description: "Nombre oficial, p. ej. Ciudad de México" }
+        municipality: { type: string }
+        city: { type: string, nullable: true }
+        neighborhoods:
+          type: array
+          items: { $ref: "#/components/schemas/PostalNeighborhood" }
+    PostalNeighborhood:
+      type: object
+      required: [name, type]
+      properties:
+        name: { type: string }
+        type: { type: string, description: "Colonia, Fraccionamiento, Barrio…" }
     AddressInput:
       type: object
       required: [recipient, street, ext_number, neighborhood, city, state, postal_code, phone]
@@ -2499,6 +2724,7 @@ components:
         state: { type: string }
         postal_code: { type: string, pattern: "^[0-9]{5}$" }
         phone: { type: string }
+        references: { type: string, nullable: true, maxLength: 200, description: "Referencias de entrega (entre calles, color de fachada…)" }
         is_default: { type: boolean, default: false }
     Address:
       allOf:
@@ -2540,10 +2766,25 @@ components:
     AdminProduct:
       allOf:
         - $ref: "#/components/schemas/Product"
+        - $ref: "#/components/schemas/AuditInfo"
         - type: object
           required: [active]
           properties:
             active: { type: boolean }
+    ActiveInput:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+    AuditInfo:
+      type: object
+      description: Quién y cuándo creó y modificó el registro por última vez (correo del administrador).
+      required: [created_at, created_by_email, updated_at, updated_by_email]
+      properties:
+        created_at: { type: string, format: date-time }
+        created_by_email: { type: string, nullable: true, description: "`null` en registros anteriores a la auditoría" }
+        updated_at: { type: string, format: date-time, nullable: true, description: "`null` si no se ha modificado" }
+        updated_by_email: { type: string, nullable: true }
     VariantInput:
       type: object
       required: [product_id, sku, price_cents, stock, active]
@@ -2580,7 +2821,7 @@ components:
         variant_id: { type: string, format: uuid }
         eye: { $ref: "#/components/schemas/Eye" }
         quantity: { type: integer, minimum: 1, maximum: 12 }
-        lens_package_id: { type: string, format: uuid, nullable: true, description: "Requerido en armazones, con eye = both; prohibido en lentes de contacto." }
+        lens_package_id: { type: string, format: uuid, nullable: true, description: "Requerido en armazones, con eye = both; prohibido en lentes de contacto. Un paquete `progressive` en un armazón con `progressive_eligible = false` responde 400." }
         lens_treatment_id:
           type: string
           format: uuid
@@ -2607,7 +2848,7 @@ components:
         line_total_cents: { type: integer, format: int64 }
         available: { type: integer, description: "stock - reserved ahora mismo; con `on_demand` es un tope técnico (9999)" }
         on_demand: { type: boolean, description: "Se surte por pedido" }
-        purchasable: { type: boolean, description: "false si la variante, el producto o el paquete de micas ya no están activos, o si el tratamiento se desactivó o ya no aplica a la necesidad" }
+        purchasable: { type: boolean, description: "false si la variante, el producto o el paquete de micas ya no están activos, si el tratamiento se desactivó o ya no aplica a la necesidad, o si el paquete es progresivo y el armazón dejó de ser apto (`progressive_eligible = false`)" }
         category: { $ref: "#/components/schemas/ProductCategory" }
         lens_package:
           type: object
@@ -2659,6 +2900,58 @@ components:
         address_id: { type: string, format: uuid }
         prescription_id: { type: string, format: uuid, nullable: true, description: Receta de lentes de contacto }
         glasses_prescription_id: { type: string, format: uuid, nullable: true, description: Receta de armazones }
+    GuestContact:
+      type: object
+      required: [email, first_name, last_name, phone]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        first_name: { type: string, minLength: 1, maxLength: 80 }
+        last_name: { type: string, minLength: 1, maxLength: 80 }
+        phone: { type: string, pattern: "^[0-9]{10}$" }
+        marketing_opt_in: { type: boolean, default: false }
+    GuestPrescriptionInput:
+      type: object
+      required: [r2_key]
+      properties:
+        r2_key: { type: string, description: "Llave devuelta por /v1/guest/prescriptions/upload-url" }
+    GuestCheckoutInput:
+      type: object
+      required: [contact, address, captcha_token]
+      properties:
+        contact: { $ref: "#/components/schemas/GuestContact" }
+        address: { $ref: "#/components/schemas/AddressInput" }
+        prescription_upload:
+          allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
+          nullable: true
+          description: Receta de lentes de contacto (solo el archivo)
+        glasses_prescription_upload:
+          allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
+          nullable: true
+          description: Receta de armazones (solo el archivo)
+        captcha_token: { type: string, description: "Token de Cloudflare Turnstile" }
+    GuestCheckoutResult:
+      type: object
+      required: [order_id, number, total_cents, init_point, order_token]
+      properties:
+        order_id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        total_cents: { type: integer, format: int64 }
+        init_point: { type: string, format: uri }
+        order_token: { type: string, description: "HMAC del id del pedido; la API no lo guarda" }
+    OrderLookupInput:
+      type: object
+      required: [number, captcha_token]
+      properties:
+        number: { type: integer, format: int64, minimum: 1, description: "Folio sin el prefijo LC-" }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        phone: { type: string, pattern: "^[0-9]{10}$", nullable: true }
+        captcha_token: { type: string, maxLength: 2048 }
+    OrderLookupResult:
+      type: object
+      required: [order_id, order_token]
+      properties:
+        order_id: { type: string, format: uuid }
+        order_token: { type: string, description: "Para X-Order-Token de GET /v1/guest/orders/{id}" }
     CheckoutResult:
       type: object
       required: [order_id, number, total_cents, init_point]
@@ -2713,8 +3006,12 @@ components:
         tracking_number: { type: string, nullable: true }
     Order:
       type: object
-      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items]
+      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account]
       properties:
+        has_account: { type: boolean, description: "true si el pedido es de una cuenta (SPEC 27 de lentes-web)" }
+        shipping_address:
+          allOf: [{ $ref: "#/components/schemas/ShippingAddress" }]
+          description: Copia de la dirección de envío congelada en el pedido, con sus referencias (SPEC 25 de lentes-web).
         tracking_carrier: { type: string, nullable: true }
         tracking_number: { type: string, nullable: true }
         id: { type: string, format: uuid }
@@ -2836,6 +3133,7 @@ components:
         state: { type: string }
         postal_code: { type: string }
         phone: { type: string }
+        references: { type: string, nullable: true, maxLength: 200, description: "Referencias de entrega (entre calles, color de fachada…)" }
     AdminOrder:
       allOf:
         - $ref: "#/components/schemas/AdminOrderSummary"
@@ -2844,6 +3142,10 @@ components:
           properties:
             glasses_prescription_id: { type: string, format: uuid, nullable: true }
             glasses_prescription_status: { allOf: [{ $ref: "#/components/schemas/RxStatus" }], nullable: true }
+            guest_contact:
+              allOf: [{ $ref: "#/components/schemas/GuestContact" }]
+              nullable: true
+              description: "Pedido de invitado (SPEC 24 de lentes-web): contacto capturado en el checkout. null para clientes."
             pd_mm: { type: number, format: double, nullable: true }
             refund_required: { type: boolean, description: "Pedido pagado con receta de armazones rechazada: requiere reembolso manual." }
             prescription_file_url: { type: string, format: uri, nullable: true, description: "URL de lectura de corta vida" }

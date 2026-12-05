@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * `solution` son soluciones y gotas: sin graduación ni receta (ver docs/SOLUTIONS.md). El home solo acepta `contact_lens` y `frame`.
+ */
 export type ProductCategory = typeof ProductCategory[keyof typeof ProductCategory];
 
 
 export const ProductCategory = {
   contact_lens: 'contact_lens',
   frame: 'frame',
+  solution: 'solution',
 } as const;

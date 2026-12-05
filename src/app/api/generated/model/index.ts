@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './activeInput';
 export * from './address';
 export * from './addressInput';
 export * from './adminCreateBannerImageUploadUrlBody';
@@ -49,6 +50,7 @@ export * from './adminSalesReportParams';
 export * from './adminSetHomeFeatured200';
 export * from './adminSetHomeFeaturedBody';
 export * from './adminVariant';
+export * from './auditInfo';
 export * from './authSession';
 export * from './bannerPlacement';
 export * from './bannerSlot';
@@ -91,8 +93,13 @@ export * from './frameShape';
 export * from './frameSize';
 export * from './frameVariant';
 export * from './getCatalogFacetsParams';
+export * from './getCatalogsParams';
 export * from './getHealth200';
 export * from './getProductVariantParams';
+export * from './guestCheckoutInput';
+export * from './guestCheckoutResult';
+export * from './guestContact';
+export * from './guestPrescriptionInput';
 export * from './heroArt';
 export * from './homeBanner';
 export * from './homeBannerInput';
@@ -130,9 +137,13 @@ export * from './mercadoPagoWebhookParams';
 export * from './mergeFavorites200';
 export * from './order';
 export * from './orderItem';
+export * from './orderLookupInput';
+export * from './orderLookupResult';
 export * from './orderStatus';
 export * from './orderSummary';
 export * from './orderUpdate';
+export * from './postalCode';
+export * from './postalNeighborhood';
 export * from './prescription';
 export * from './prescriptionFields';
 export * from './prescriptionInput';
