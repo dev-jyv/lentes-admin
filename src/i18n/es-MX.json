@@ -15,7 +15,8 @@
   "labels": {
     "category": {
       "contact_lens": "Lente de contacto",
-      "frame": "Armazón"
+      "frame": "Armazón",
+      "solution": "Solución"
     },
     "stockReason": {
       "receipt": "Recepción de mercancía",
@@ -162,7 +163,15 @@
     "checkLength": "Un campo excede el largo permitido.",
     "active": "Activo",
     "inactive": "Inactivo",
+    "actions": "Acciones",
     "choose": "Elegir…"
+  },
+  "audit": {
+    "createdCol": "Creado por",
+    "updatedCol": "Modificado por",
+    "createdBy": "Creado por {{who}} el {{when}}",
+    "updatedBy": "Modificado por {{who}} el {{when}}",
+    "unknown": "Sin registro"
   },
   "nav": {
     "resumen": "Resumen",
@@ -448,7 +457,25 @@
       "specs": "Especificaciones",
       "publish": "Descripción y publicación"
     },
-    "slugHint": "Así se verá en la dirección de la tienda. Se llena solo a partir del nombre."
+    "slugHint": "Así se verá en la dirección de la tienda. Se llena solo a partir del nombre.",
+    "notFound": "No se encontró el producto: no existe o ya fue eliminado.",
+    "saved": "Se guardó «{{name}}».",
+    "activeLabel": "Activo: {{name}}",
+    "activate": "Activar",
+    "deactivate": "Desactivar",
+    "activateTitle": "¿Activar el producto?",
+    "deactivateTitle": "¿Desactivar el producto?",
+    "activateMessage": "«{{name}}» volverá a verse en la tienda.",
+    "deactivateMessage": "«{{name}}» dejará de verse en la tienda. Puedes volver a activarlo cuando quieras.",
+    "activated": "Se activó «{{name}}».",
+    "deactivated": "Se desactivó «{{name}}».",
+    "activateFailed": "No se pudo activar el producto.",
+    "deactivateFailed": "No se pudo desactivar el producto.",
+    "deleteLabel": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar el producto?",
+    "deleteMessage": "«{{name}}» dejará de verse en el panel y en la tienda, con sus variantes e imágenes. Los pedidos que ya lo incluyen no cambian. No se puede deshacer.",
+    "deleted": "Se eliminó «{{name}}».",
+    "deleteFailed": "No se pudo eliminar el producto."
   },
   "variantes": {
     "edit": "Editar variante",

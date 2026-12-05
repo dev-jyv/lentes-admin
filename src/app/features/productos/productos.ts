@@ -1,231 +1,34 @@
-import { Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core';
-import { form, FormField } from '@angular/forms/signals';
+import { Component, inject, Injector, OnInit, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
-import { ProductCategory } from '../../api/generated/model';
-import type { AdminProduct, Brand } from '../../api/generated/model';
+import type { AdminProduct, ProductCategory } from '../../api/generated/model';
+import { auditWho } from '../../core/audit';
 import { CatalogStore } from '../../core/catalogs';
+import { formatDateTime } from '../../core/format';
 import { CATEGORY_LABEL, toOptions } from '../../core/frame-labels';
 import { problemMessage } from '../../core/problem';
-import {
-  emptyProductForm, productBody, productFormFrom, productFormSchema, progressiveEligible, WARRANTY,
-} from '../../core/product-form';
-import { slugify } from '../../core/slug';
 import { t, TPipe } from '../../core/i18n';
-import { revealErrors } from '../../core/form-errors';
-import { FieldFeedback } from '../../shared/field-feedback';
-import { focusAfterRender, ReturnFocus } from '../../shared/focus';
+import { ActiveSwitch } from '../../shared/active-switch';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { ReturnFocus } from '../../shared/focus';
+
+const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5l1-12.5M9 7V4.5h6V7';
 
 @Component({
   selector: 'app-productos',
-  imports: [FormField, FieldFeedback, RouterLink, TPipe],
+  imports: [RouterLink, TPipe, ActiveSwitch],
   template: `
     <div class="page-head">
       <h1 class="page-title">{{ 'nav.productos' | t }}</h1>
-      <button type="button" class="btn btn-primary" (click)="startCreate()">{{ 'productos.new' | t }}</button>
+      <a routerLink="/productos/nuevo" class="btn btn-primary">{{ 'productos.new' | t }}</a>
     </div>
 
-    @if (editing()) {
-      <section class="panel-raised mb-8 max-w-3xl p-5" aria-labelledby="form-title">
-        <h2 #formTitle id="form-title" tabindex="-1" class="mb-3 scroll-mt-20 text-lg outline-none">{{ editingId() ? ('productos.edit' | t) : ('productos.new' | t) }}</h2>
-        <p class="field-hint mt-0 mb-5">{{ 'forms.requiredNote' | t }}</p>
-        <form class="space-y-6" novalidate (submit)="save($event)">
-          <fieldset class="form-section sm:grid-cols-2">
-            <legend>{{ 'productos.sections.general' | t }}</legend>
-            <div class="sm:col-span-2">
-              <label for="category" class="field-label">{{ 'productos.category' | t }}</label>
-              <select id="category" class="field w-full" [formField]="model.category" [attr.aria-describedby]="editingId() ? 'category-hint' : null">
-                @for (o of categories; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-              </select>
-              @if (editingId()) { <p id="category-hint" class="field-hint">{{ 'productos.categoryLocked' | t }}</p> }
-            </div>
-            <div>
-              <label for="brand" class="field-label">{{ 'productos.brand' | t }}</label>
-              <select id="brand" class="field w-full" [formField]="model.brand_id">
-                <option value="">{{ 'common.choose' | t }}</option>
-                @for (b of brands(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
-              </select>
-            </div>
-            <div>
-              <label for="pname" class="field-label">{{ 'common.name' | t }}</label>
-              <input id="pname" class="field w-full" autocomplete="off" [formField]="model.name" (input)="autoSlug()" />
-            </div>
-            <div class="sm:col-span-2">
-              <label for="pslug" class="field-label">{{ 'marcas.slugUrl' | t }}</label>
-              <input id="pslug" class="field optic w-full" autocomplete="off" spellcheck="false" aria-describedby="pslug-hint" [formField]="model.slug" (input)="slugTouched = true" />
-              <p id="pslug-hint" class="field-hint">{{ 'productos.slugHint' | t }}</p>
-            </div>
-          </fieldset>
-
-          @if (isFrame()) {
-            <fieldset class="form-section sm:grid-cols-2">
-              <legend>{{ 'productos.sections.features' | t }}</legend>
-              <div>
-                <label for="shape" class="field-label">{{ 'productos.shape' | t }}</label>
-                <select id="shape" class="field w-full" [formField]="model.shape">
-                  @for (o of shapes(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="fmaterial" class="field-label">{{ 'productos.frameMaterial' | t }}</label>
-                <select id="fmaterial" class="field w-full" [formField]="model.frame_material">
-                  @for (o of frameMaterials(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="rim" class="field-label">{{ 'productos.rim' | t }}</label>
-                <select id="rim" class="field w-full" [formField]="model.rim">
-                  @for (o of rims(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="gender" class="field-label">{{ 'productos.gender' | t }}</label>
-                <select id="gender" class="field w-full" [formField]="model.gender">
-                  @for (o of genders(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="fsize" class="field-label">{{ 'productos.size' | t }}</label>
-                <select id="fsize" class="field w-full" [formField]="model.size">
-                  <option value="">{{ 'productos.unknown' | t }}</option>
-                  @for (o of sizes(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="hinges" class="field-label">{{ 'productos.springHinges' | t }}</label>
-                <select id="hinges" class="field w-full" [formField]="model.spring_hinges">
-                  @for (o of tri; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="pads" class="field-label">{{ 'productos.nosePads' | t }}</label>
-                <select id="pads" class="field w-full" [formField]="model.adjustable_nose_pads">
-                  @for (o of tri; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-            </fieldset>
-
-            <fieldset class="form-section grid-cols-2 sm:grid-cols-3">
-              <legend>{{ 'productos.sections.measures' | t }}</legend>
-              <div>
-                <label for="lwidth" class="field-label">{{ 'productos.lensWidth' | t }}</label>
-                <input id="lwidth" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.lens_width_mm" />
-              </div>
-              <div>
-                <label for="bridge" class="field-label">{{ 'productos.bridge' | t }}</label>
-                <input id="bridge" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.bridge_mm" />
-              </div>
-              <div>
-                <label for="temple" class="field-label">{{ 'productos.temple' | t }}</label>
-                <input id="temple" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.temple_mm" />
-              </div>
-              <div>
-                <label for="lheight" class="field-label">{{ 'productos.lensHeight' | t }}</label>
-                <input id="lheight" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.lens_height_mm" aria-describedby="progressive" />
-                <p id="progressive" class="field-hint" aria-live="polite">
-                  {{ 'productos.progressive' | t }}: <span class="font-semibold text-foreground">{{ progressiveText() }}</span>
-                </p>
-              </div>
-              <div>
-                <label for="fwidth" class="field-label">{{ 'productos.frameWidth' | t }}</label>
-                <input id="fwidth" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.frame_width_mm" />
-              </div>
-              <div>
-                <label for="weight" class="field-label">{{ 'productos.weight' | t }}</label>
-                <input id="weight" type="number" inputmode="numeric" class="field optic w-full" [formField]="model.weight_g" />
-              </div>
-            </fieldset>
-
-            <fieldset class="form-section sm:grid-cols-2">
-              <legend>{{ 'productos.includes' | t }}</legend>
-              <div id="includes" class="grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
-                @for (o of includes(); track o.value) {
-                  <label class="check"><input type="checkbox" [formField]="model.includes[o.value]" /> {{ o.label }}</label>
-                }
-              </div>
-              <div>
-                <label for="warranty" class="field-label">{{ 'productos.warrantyMonths' | t }}</label>
-                <input id="warranty" type="number" inputmode="numeric" class="field w-full" [formField]="model.warranty_months"
-                  [attr.aria-describedby]="hasWarranty() ? null : 'warranty-hint'" />
-                @if (!hasWarranty()) {
-                  <p id="warranty-hint" class="field-hint">{{ 'productos.warrantyHint' | t }}</p>
-                }
-              </div>
-            </fieldset>
-          } @else {
-            <fieldset class="form-section sm:grid-cols-2">
-              <legend>{{ 'productos.sections.specs' | t }}</legend>
-              <div>
-                <label for="lens" class="field-label">{{ 'productos.lensType' | t }}</label>
-                <select id="lens" class="field w-full" [formField]="model.lens_type">
-                  @for (o of lensTypes(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="repl" class="field-label">{{ 'productos.replacement' | t }}</label>
-                <select id="repl" class="field w-full" [formField]="model.replacement">
-                  @for (o of replacements(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="pieces" class="field-label">{{ 'productos.pieces' | t }}</label>
-                <input id="pieces" type="number" inputmode="numeric" class="field w-full" [formField]="model.pieces_per_box" />
-              </div>
-              <div>
-                <label for="water" class="field-label">{{ 'productos.water' | t }}</label>
-                <input id="water" type="number" inputmode="decimal" step="0.1" class="field w-full" [formField]="model.water_content_pct" />
-              </div>
-              <div>
-                <label for="material" class="field-label">{{ 'productos.material' | t }}</label>
-                <input id="material" class="field w-full" [formField]="model.material" />
-              </div>
-              <div>
-                <label for="manufacturer" class="field-label">{{ 'productos.manufacturer' | t }}</label>
-                <input id="manufacturer" class="field w-full" [formField]="model.manufacturer" />
-              </div>
-              <div>
-                <label for="uv" class="field-label">{{ 'productos.uvBlocking' | t }}</label>
-                <select id="uv" class="field w-full" [formField]="model.uv_blocking">
-                  @for (o of tri; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div>
-                <label for="tint" class="field-label">{{ 'productos.visibilityTint' | t }}</label>
-                <select id="tint" class="field w-full" [formField]="model.visibility_tint">
-                  @for (o of tri; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-                </select>
-              </div>
-              <div class="sm:col-span-2">
-                <label for="pnote" class="field-label">{{ 'productos.packageNote' | t }}</label>
-                <input id="pnote" class="field w-full" [formField]="model.package_note" />
-              </div>
-            </fieldset>
-          }
-
-          <fieldset class="form-section">
-            <legend>{{ 'productos.sections.publish' | t }}</legend>
-            <div>
-              <label for="desc" class="field-label">{{ 'common.description' | t }}</label>
-              <textarea id="desc" rows="4" class="field w-full" [formField]="model.description"></textarea>
-            </div>
-            <div class="flex flex-wrap gap-x-6">
-              @if (!isFrame()) {
-                <label class="check"><input type="checkbox" [formField]="model.requires_prescription" /> {{ 'productos.requiresPrescription' | t }}</label>
-              }
-              <label class="check"><input type="checkbox" [formField]="model.active" /> {{ 'productos.activeVisible' | t }}</label>
-            </div>
-          </fieldset>
-
-          @if (error()) { <p role="alert" class="alert-error">{{ error() }}</p> }
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()" [attr.aria-busy]="busy()">{{ busy() ? ('forms.saving' | t) : ('common.save' | t) }}</button>
-            <button type="button" class="btn btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
-          </div>
-        </form>
-      </section>
-    }
-
+    <!-- Resultado de guardar, activar, desactivar o eliminar: se anuncia sin mover el foco. -->
+    <p role="status" [class]="notice() ? 'alert-ok mb-4' : 'sr-only'">{{ notice() }}</p>
+    @if (actionError()) { <p role="alert" class="alert-error mb-4">{{ actionError() }}</p> }
     @if (loadError()) { <p role="alert" class="alert-error mb-4">{{ loadError() }}</p> }
     <div class="mb-4 flex items-center gap-3">
       <label for="catfilter" class="text-sm font-medium">{{ 'productos.filter' | t }}</label>
@@ -240,26 +43,52 @@ import { focusAfterRender, ReturnFocus } from '../../shared/focus';
           <tr>
             <th scope="col">{{ 'common.product' | t }}</th>
             <th scope="col">{{ 'productos.category' | t }}</th>
-            <th scope="col">{{ 'common.type' | t }}</th>
-            <th scope="col">{{ 'productos.replacement' | t }}</th>
+            <th scope="col">{{ 'audit.createdCol' | t }}</th>
+            <th scope="col">{{ 'audit.updatedCol' | t }}</th>
             <th scope="col">{{ 'common.status' | t }}</th>
-            <th scope="col"><span class="sr-only">{{ 'common.edit' | t }}</span></th>
+            <th scope="col"><span class="sr-only">{{ 'common.actions' | t }}</span></th>
           </tr>
         </thead>
         <tbody>
           @for (p of products(); track p.id) {
             <tr>
-              <td>{{ p.name }} <span class="font-normal text-muted-foreground">· {{ p.brand.name }}</span></td>
-              <td [attr.data-label]="'productos.category' | t">{{ categoryLabel[p.category] }}</td>
-              <td [attr.data-label]="'common.type' | t">{{ p.frame ? catalogs.label('frame_shape', p.frame.shape) : catalogs.label('lens_type', p.lens_type) }}</td>
-              <td [attr.data-label]="'productos.replacement' | t">{{ catalogs.label('replacement', p.replacement) }}</td>
-              <td [attr.data-label]="'common.status' | t">
-                <span class="pill"><span class="size-1.5 rounded-full" [class]="p.active ? 'bg-good' : 'bg-muted-foreground'" aria-hidden="true"></span>{{ p.active ? ('common.active' | t) : ('common.inactive' | t) }}</span>
+              <td class="min-w-44">
+                {{ p.name }} <span class="font-normal text-muted-foreground">· {{ p.brand.name }}</span>
+                <span class="mt-1 flex gap-3 text-xs font-normal">
+                  <a class="link" [routerLink]="['/productos', p.id, 'variantes']" [queryParams]="{ categoria: p.category }">{{ 'inventario.variants' | t }}</a>
+                  <a class="link" [routerLink]="['/productos', p.id, 'imagenes']">{{ 'productos.images' | t }}</a>
+                </span>
               </td>
-              <td class="actions">
-                <a class="link" [routerLink]="['/productos', p.id, 'variantes']" [queryParams]="{ categoria: p.category }">{{ 'inventario.variants' | t }}</a>
-                <a class="link" [routerLink]="['/productos', p.id, 'imagenes']">{{ 'productos.images' | t }}</a>
-                <button type="button" class="link" (click)="startEdit(p)">{{ 'common.edit' | t }}</button>
+              <td [attr.data-label]="'productos.category' | t">
+                <span>
+                  <span class="block">{{ categoryLabel[p.category] }}</span>
+                  @if (detail(p); as d) { <span class="block text-xs text-muted-foreground">{{ d }}</span> }
+                </span>
+              </td>
+              <td [attr.data-label]="'audit.createdCol' | t">
+                <span>
+                  <span class="block">{{ local(p.created_by_email) }}<wbr />{{ domain(p.created_by_email) }}</span>
+                  <span class="block text-xs text-muted-foreground">{{ when(p.created_at) }}</span>
+                </span>
+              </td>
+              <td [attr.data-label]="'audit.updatedCol' | t">
+                @if (p.updated_at) {
+                  <span>
+                    <span class="block">{{ local(p.updated_by_email) }}<wbr />{{ domain(p.updated_by_email) }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ when(p.updated_at) }}</span>
+                  </span>
+                } @else { — }
+              </td>
+              <td [attr.data-label]="'common.status' | t">
+                <app-active-switch [checked]="p.active" [label]="'productos.activeLabel' | t: { name: p.name }"
+                  [disabled]="pending() === p.id" (toggle)="toggleActive(p)" />
+              </td>
+              <td class="actions space-x-3!">
+                <a class="link" [routerLink]="['/productos', p.id, 'editar']">{{ 'common.edit' | t }}</a>
+                <button type="button" class="btn btn-ghost btn-icon align-middle text-destructive hover:text-destructive"
+                  [attr.aria-label]="'productos.deleteLabel' | t: { name: p.name }" [disabled]="pending() === p.id" (click)="remove(p)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="trash" /></svg>
+                </button>
               </td>
             </tr>
           } @empty {
@@ -275,60 +104,43 @@ import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 })
 export default class Productos implements OnInit {
   private readonly api = inject(DefaultService);
-  private readonly injector = inject(Injector);
-  private readonly returnFocus = new ReturnFocus(this.injector);
-  protected readonly formTitle = viewChild<ElementRef<HTMLElement>>('formTitle');
-  protected readonly products = signal<AdminProduct[]>([]);
-  protected readonly brands = signal<Brand[]>([]);
-  protected readonly nextCursor = signal<string | null>(null);
-  protected readonly editing = signal(false);
-  protected readonly editingId = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly loadError = signal<string | null>(null);
-
+  private readonly confirm = inject(ConfirmDialog);
+  private readonly returnFocus = new ReturnFocus(inject(Injector));
   protected readonly catalogs = inject(CatalogStore);
-  /** Producto en edición tal como llegó: sus valores ocultos se siguen ofreciendo, marcados "(oculto)". */
-  private readonly original = signal<AdminProduct | null>(null);
-  protected readonly lensTypes = computed(() => this.catalogs.options('lens_type', this.original()?.lens_type));
-  protected readonly replacements = computed(() => this.catalogs.options('replacement', this.original()?.replacement));
-  protected readonly categories = toOptions(CATEGORY_LABEL);
-  protected readonly shapes = computed(() => this.catalogs.options('frame_shape', this.original()?.frame?.shape));
-  protected readonly frameMaterials = computed(() => this.catalogs.options('frame_material', this.original()?.frame?.material));
-  protected readonly rims = computed(() => this.catalogs.options('frame_rim', this.original()?.frame?.rim));
-  protected readonly genders = computed(() => this.catalogs.options('frame_gender', this.original()?.frame?.gender));
-  protected readonly sizes = computed(() => this.catalogs.options('frame_size', this.original()?.frame?.size));
-  // Solo las casillas que el formulario tiene (se arma con el catálogo al abrirlo).
-  protected readonly includes = computed(() =>
-    this.catalogs.options('frame_include', this.original()?.frame?.includes ?? []).filter((o) => o.value in this.state().includes),
+  protected readonly products = signal<AdminProduct[]>([]);
+  protected readonly nextCursor = signal<string | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly actionError = signal<string | null>(null);
+  /** Mensaje tras guardar (llega de /productos/nuevo o /editar en el estado de la navegación) o tras una acción. */
+  protected readonly notice = signal<string | null>(
+    (inject(Location).getState() as { notice?: string } | null)?.notice ?? null,
   );
-  protected readonly tri = [
-    { value: '', label: t('productos.unknown') },
-    { value: 'yes', label: t('productos.yes') },
-    { value: 'no', label: t('productos.no') },
-  ];
+  /** Producto con una petición en curso: su interruptor y su botón de eliminar quedan deshabilitados. */
+  protected readonly pending = signal<string | null>(null);
+  protected readonly categories = toOptions(CATEGORY_LABEL);
   protected readonly categoryLabel = CATEGORY_LABEL;
+  /** Correo partido antes de la @ (con <wbr>) para que las columnas de auditoría no ensanchen la tabla. */
+  protected local(email: string | null): string {
+    const at = email?.indexOf('@') ?? -1;
+    return at > 0 ? email!.slice(0, at) : auditWho(email);
+  }
+  protected domain(email: string | null): string {
+    const at = email?.indexOf('@') ?? -1;
+    return at > 0 ? email!.slice(at) : '';
+  }
+  protected readonly when = formatDateTime;
+  protected readonly trash = TRASH;
+  /** Tipo y reemplazo (lente de contacto) o forma (armazón), bajo la categoría; las soluciones no llevan. */
+  protected detail(p: AdminProduct): string | null {
+    if (p.frame) return this.catalogs.label('frame_shape', p.frame.shape);
+    if (!p.lens_type) return null;
+    return `${this.catalogs.label('lens_type', p.lens_type)} · ${this.catalogs.label('replacement', p.replacement)}`;
+  }
   private readonly category = signal<ProductCategory | null>(null);
 
-  protected readonly state = signal(emptyProductForm());
-  protected readonly model = form(this.state, productFormSchema(() => this.editingId() !== null));
-  protected readonly isFrame = computed(() => this.state().category === ProductCategory.frame);
-  protected readonly hasWarranty = computed(() => this.state().includes[WARRANTY] === true);
-  protected readonly progressiveText = computed(() => {
-    const ok = progressiveEligible(this.state().lens_height_mm);
-    return ok == null ? '—' : t(ok ? 'productos.yes' : 'productos.no');
-  });
-  protected slugTouched = false;
-
   async ngOnInit() {
-    try {
-      const [brands, catalogs] = await Promise.all([firstValueFrom(this.api.listBrands()), this.catalogs.load(), this.load(false)]);
-      this.brands.set(brands.items);
-      // Sin catálogo no hay opciones de forma, color, tipo de lente…: se avisa en lugar de ofrecer un formulario vacío.
-      if (!catalogs) this.loadError.set(this.catalogs.error());
-    } catch (e) {
-      this.loadError.set(problemMessage(e, t('productos.loadFailed')));
-    }
+    // El catálogo da las etiquetas de tipo y reemplazo; si falla, la tabla muestra los códigos.
+    await Promise.all([this.catalogs.load(), this.load(false)]);
   }
 
   protected async load(more: boolean) {
@@ -343,6 +155,7 @@ export default class Productos implements OnInit {
       return null;
     });
     if (!res) return;
+    this.loadError.set(null);
     this.products.update((list) => (more ? [...list, ...res.items] : res.items));
     this.nextCursor.set(res.next_cursor ?? null);
   }
@@ -353,60 +166,60 @@ export default class Productos implements OnInit {
     return this.load(false);
   }
 
-  protected startCreate() {
-    this.slugTouched = false;
-    this.editingId.set(null);
-    this.original.set(null);
-    this.state.set(emptyProductForm(this.catalogs.catalogs()));
-    this.error.set(null);
-    this.model().reset();
+  protected async toggleActive(p: AdminProduct) {
+    if (this.pending()) return;
+    const activate = !p.active;
+    const key = activate ? 'activate' : 'deactivate';
     this.returnFocus.remember();
-    this.editing.set(true);
-    focusAfterRender(this.injector, this.formTitle);
+    const ok = await this.confirm.ask({
+      title: t(`productos.${key}Title`),
+      message: t(`productos.${key}Message`, { name: p.name }),
+      confirmLabel: t(`productos.${key}`),
+      danger: !activate,
+    });
+    if (!ok) return;
+    await this.run(p, t(`productos.${key}Failed`), async () => {
+      const saved = await firstValueFrom(this.api.adminSetProductActive(p.id, { active: activate }));
+      this.products.update((list) => list.map((x) => (x.id === p.id ? saved : x)));
+      this.notice.set(t(`productos.${key}d`, { name: p.name }));
+    });
   }
 
-  protected startEdit(p: AdminProduct) {
-    this.slugTouched = true;
-    this.editingId.set(p.id);
-    this.original.set(p);
-    this.state.set(productFormFrom(p, this.catalogs.catalogs()));
-    this.error.set(null);
-    this.model().reset();
+  protected async remove(p: AdminProduct) {
+    if (this.pending()) return;
     this.returnFocus.remember();
-    this.editing.set(true);
-    focusAfterRender(this.injector, this.formTitle);
+    const ok = await this.confirm.ask({
+      title: t('productos.deleteTitle'),
+      message: t('productos.deleteMessage', { name: p.name }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    const drop = () => this.products.update((list) => list.filter((x) => x.id !== p.id));
+    await this.run(p, t('productos.deleteFailed'), async () => {
+      try {
+        await firstValueFrom(this.api.adminDeleteProduct(p.id));
+      } catch (e) {
+        // Otra persona ya lo eliminó: el resultado es el mismo.
+        if (!(e instanceof HttpErrorResponse && e.status === 404)) throw e;
+      }
+      drop();
+      this.notice.set(t('productos.deleted', { name: p.name }));
+    });
   }
 
-  protected autoSlug() {
-    if (!this.slugTouched && !this.editingId()) this.state.update((s) => ({ ...s, slug: slugify(s.name) }));
-  }
-
-  /** Cierra el formulario y devuelve el foco al botón que lo abrió. */
-  protected close() {
-    this.editing.set(false);
-    this.returnFocus.restore();
-  }
-
-  protected async save(event: Event) {
-    event.preventDefault();
-    // Doble clic: el segundo submit llega antes de que el render deshabilite el botón.
-    if (this.busy()) return;
-    if (!revealErrors(this.model)) return this.error.set(t('common.checkRequired'));
-    const body = productBody(this.state());
-    if (typeof body === 'string') return this.error.set(body);
-    this.busy.set(true);
-    this.error.set(null);
+  /** Corre una acción sobre una fila con su botón deshabilitado y devuelve el foco (al H1 si la fila ya no está). */
+  private async run(p: AdminProduct, failed: string, action: () => Promise<void>) {
+    this.pending.set(p.id);
+    this.actionError.set(null);
+    this.notice.set(null);
     try {
-      const id = this.editingId();
-      const saved = await firstValueFrom(id ? this.api.adminUpdateProduct(id, body) : this.api.adminCreateProduct(body));
-      this.products.update((list) =>
-        id ? list.map((p) => (p.id === id ? saved : p)) : [saved, ...list],
-      );
-      this.close();
+      await action();
     } catch (e) {
-      this.error.set(problemMessage(e, t('productos.saveFailed')));
+      this.actionError.set(problemMessage(e, failed));
     } finally {
-      this.busy.set(false);
+      this.pending.set(null);
+      this.returnFocus.restore();
     }
   }
 }

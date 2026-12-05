@@ -20,6 +20,8 @@ export const routes: Routes = [
       { path: 'home', title: 'nav.home', loadComponent: () => import('./features/home/home') },
       { path: 'micas', title: 'nav.micas', loadComponent: () => import('./features/micas/micas') },
       { path: 'productos', title: 'nav.productos', loadComponent: () => import('./features/productos/productos') },
+      { path: 'productos/nuevo', title: 'productos.new', loadComponent: () => import('./features/productos/producto-form') },
+      { path: 'productos/:productId/editar', title: 'productos.edit', loadComponent: () => import('./features/productos/producto-form') },
       { path: 'productos/:productId/variantes', title: 'meta.titles.variantes', loadComponent: () => import('./features/variantes/variantes') },
     ],
   },
