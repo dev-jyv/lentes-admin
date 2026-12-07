@@ -42,8 +42,11 @@ function axeScript(): Promise<string> {
 
 type AxeViolation = { id: string; impact: string | null; help: string; nodes: { target: unknown[]; failureSummary?: string }[] };
 
-/** Corre axe (WCAG 2.0/2.1 A y AA) en la página tal como está y devuelve las violaciones en texto legible. */
-export async function axeViolations(page: Page): Promise<string[]> {
+/**
+ * Corre axe en la página tal como está y devuelve las violaciones en texto legible. Por defecto WCAG 2.0/2.1 A y
+ * AA; `tags` permite sumar reglas (p. ej. `wcag22aa` o `best-practice`) en pantallas concretas.
+ */
+export async function axeViolations(page: Page, tags: readonly string[] = AXE_TAGS): Promise<string[]> {
   if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ content: await axeScript() });
   const { violations, passes } = await page.evaluate(
     (tags) =>
@@ -53,7 +56,7 @@ export async function axeViolations(page: Page): Promise<string[]> {
           passes: r.passes.length,
           violations: r.violations.map(({ id, impact, help, nodes }) => ({ id, impact, help, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })) })),
         })),
-    AXE_TAGS,
+    [...tags],
   );
   // Sin reglas aprobadas, axe no revisó nada (página vacía o script sin cargar): no es un resultado válido.
   expect(passes, 'axe no aplicó ninguna regla').toBeGreaterThan(0);
