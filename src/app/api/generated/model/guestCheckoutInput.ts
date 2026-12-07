@@ -12,9 +12,9 @@ import type { GuestPrescriptionInput } from './guestPrescriptionInput';
 export interface GuestCheckoutInput {
   contact: GuestContact;
   address: AddressInput;
-  /** Receta de lentes de contacto (solo el archivo) */
+  /** Receta de lentes de contacto (opcional) */
   prescription_upload?: GuestPrescriptionInput | null;
-  /** Receta de armazones (solo el archivo) */
+  /** Receta de armazones; obligatoria con micas graduadas (esfera de cada ojo y `pd_mm`) */
   glasses_prescription_upload?: GuestPrescriptionInput | null;
   /** Token de Cloudflare Turnstile */
   captcha_token: string;

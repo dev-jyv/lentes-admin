@@ -1222,7 +1222,10 @@ export class DefaultService {
 /**
  * Aparta las existencias por 15 minutos y devuelve el `init_point` de Checkout Pro. Los precios salen de la base
  * al momento de apartar (nunca del cliente). Un cliente tiene un solo pedido pendiente: crear otro libera el anterior.
- * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`), falta o no sirve la receta.
+ * La receta es opcional (SPEC 29 de lentes-web): sin `prescription_id` se surte la graduación de cada renglón. Las micas
+ * graduadas exigen `glasses_prescription_id` con la esfera de cada ojo y la distancia pupilar (la foto es opcional).
+ * `409` si el carrito está vacío, no hay existencias (type `out-of-stock`) o la receta elegida no sirve (otro tipo,
+ * rechazada o vencida). `422` si las micas no traen la graduación de armazones o la distancia pupilar.
  * `502` si Mercado Pago falla (el apartado se libera y se puede reintentar).
  * @summary Valida el carrito, aparta inventario, crea el pedido y la preferencia de Mercado Pago
  */
@@ -1263,8 +1266,11 @@ export class DefaultService {
  * Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
  * guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
  * Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
- * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
- * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+ * Las recetas son opcionales y se registran pendientes de revisión con los valores y/o la foto enviados; las micas graduadas
+ * exigen `glasses_prescription_upload` con la esfera de cada ojo y `pd_mm`.
+ * `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, o la petición trae
+ * sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `422` receta sin foto ni esfera de cada ojo, o micas sin
+ * graduación de armazones o distancia pupilar. `429` más de 10 intentos por IP en una hora.
  * `503` si la compra como invitado o los pagos no están configurados.
  * @summary Compra como invitado desde el carrito anónimo (SPEC 24 de lentes-web)
  */
@@ -1644,9 +1650,10 @@ export class DefaultService {
     );
   }
 /**
- * Valida rangos y pasos de 0.25, eje con cilindro, fechas y vigencia, que el archivo sea del cliente y que exista en R2.
- * La revisión clínica es del admin.
- * @summary Registra una receta ya subida (queda pendiente de revisión)
+ * Necesita la foto (`r2_key`) o la esfera de cada ojo, o ambas (`422` si ninguna). Cuando hay valores valida rangos y pasos
+ * de 0.25 y eje con cilindro; cuando hay fechas, que sean coherentes y vigentes; cuando hay foto, que sea del cliente y
+ * exista en R2. Médico, cédula y fechas son opcionales. La revisión clínica es del admin.
+ * @summary Registra una receta (queda pendiente de revisión)
  */
  createPrescription<TData = Prescription>(prescriptionInput: PrescriptionInput, options?: HttpClientBodyOptions): Observable<TData>;
  createPrescription<TData = Prescription>(prescriptionInput: PrescriptionInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
@@ -1831,8 +1838,8 @@ export class DefaultService {
  * Transiciones: `paid` → `preparing` | `cancelled`; `preparing` → `shipped` | `cancelled`; `shipped` → `delivered`.
  * `shipped` exige `tracking_carrier` y `tracking_number`. Con el pedido ya enviado se puede corregir la guía sin cambiar el estado.
  * Cancelar un pedido que no salió devuelve su existencia al inventario; **no reembolsa**: el reembolso en Mercado Pago es manual (ver docs/ADMIN_ORDERS.md).
- * Un pedido con micas graduadas no pasa a `preparing` sin receta de armazones aprobada y con distancia pupilar.
- * `409` si la transición no es válida, falta la guía, la receta no está lista o el estado cambió mientras tanto.
+ * La revisión de la receta ya no bloquea `preparing` (SPEC 29 de lentes-web): solo lo impide una receta de armazones rechazada en un pedido con micas graduadas.
+ * `409` si la transición no es válida, falta la guía, la receta de armazones fue rechazada o el estado cambió mientras tanto.
  * @summary Cambia el estado de un pedido o corrige su guía
  */
  adminUpdateOrder<TData = AdminOrder>(id: string,

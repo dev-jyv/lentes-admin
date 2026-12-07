@@ -6,10 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OrderItem } from './orderItem';
+import type { OrderPrescription } from './orderPrescription';
 import type { OrderStatus } from './orderStatus';
 import type { ShippingAddress } from './shippingAddress';
 
 export interface Order {
+  /**
+     * Recetas del pedido (SPEC 28 de lentes-web), con su estado y valores actuales: primero la de lentes de contacto,
+     * luego la de armazones. Vacía si el pedido no lleva receta. Nunca trae el archivo.
+     * @maxItems 2
+     */
+  prescriptions: OrderPrescription[];
   /** true si el pedido es de una cuenta (SPEC 27 de lentes-web) */
   has_account: boolean;
   /** Copia de la dirección de envío congelada en el pedido, con sus referencias (SPEC 25 de lentes-web). */

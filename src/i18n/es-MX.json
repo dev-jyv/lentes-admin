@@ -332,6 +332,8 @@
   },
   "recetas": {
     "doctor": "Dr(a). {{name}}",
+    "noDoctor": "Sin médico",
+    "photoOnly": "Solo trae la foto: revisa la graduación en el archivo.",
     "license": "Cédula {{license}}",
     "issued": "emitida {{date}}",
     "validUntil": "vigente hasta {{date}}",

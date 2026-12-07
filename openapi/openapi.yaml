@@ -629,7 +629,10 @@ paths:
       description: |
         Aparta las existencias por 15 minutos y devuelve el `init_point` de Checkout Pro. Los precios salen de la base
         al momento de apartar (nunca del cliente). Un cliente tiene un solo pedido pendiente: crear otro libera el anterior.
-        `409` si el carrito está vacío, no hay existencias (type `out-of-stock`), falta o no sirve la receta.
+        La receta es opcional (SPEC 29 de lentes-web): sin `prescription_id` se surte la graduación de cada renglón. Las micas
+        graduadas exigen `glasses_prescription_id` con la esfera de cada ojo y la distancia pupilar (la foto es opcional).
+        `409` si el carrito está vacío, no hay existencias (type `out-of-stock`) o la receta elegida no sirve (otro tipo,
+        rechazada o vencida). `422` si las micas no traen la graduación de armazones o la distancia pupilar.
         `502` si Mercado Pago falla (el apartado se libera y se puede reintentar).
       security:
         - bearerAuth: []
@@ -652,6 +655,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
         "502":
           $ref: "#/components/responses/Problem"
   /v1/checkout/guest:
@@ -662,8 +667,11 @@ paths:
         Mismo flujo que `POST /v1/checkout` (apartado de 15 minutos, precios de la base, Mercado Pago), sin cuenta: el pedido
         guarda el contacto del invitado y una copia de la dirección. Exige `X-Cart-Token` y un token de Turnstile.
         Una compra pendiente por carrito. Devuelve `order_token`, el enlace privado del pedido (`GET /v1/guest/orders/{id}`).
-        `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, falta la receta, o la petición trae
-        sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `429` más de 10 intentos por IP en una hora.
+        Las recetas son opcionales y se registran pendientes de revisión con los valores y/o la foto enviados; las micas graduadas
+        exigen `glasses_prescription_upload` con la esfera de cada ojo y `pd_mm`.
+        `400` datos inválidos o CAPTCHA rechazado. `409` carrito vacío, sin existencias, o la petición trae
+        sesión (type `use-account-checkout`: usa `POST /v1/checkout`). `422` receta sin foto ni esfera de cada ojo, o micas sin
+        graduación de armazones o distancia pupilar. `429` más de 10 intentos por IP en una hora.
         `503` si la compra como invitado o los pagos no están configurados.
       parameters:
         - $ref: "#/components/parameters/CartToken"
@@ -681,6 +689,8 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
@@ -923,10 +933,11 @@ paths:
                     items: { $ref: "#/components/schemas/Prescription" }
     post:
       operationId: createPrescription
-      summary: Registra una receta ya subida (queda pendiente de revisión)
+      summary: Registra una receta (queda pendiente de revisión)
       description: |
-        Valida rangos y pasos de 0.25, eje con cilindro, fechas y vigencia, que el archivo sea del cliente y que exista en R2.
-        La revisión clínica es del admin.
+        Necesita la foto (`r2_key`) o la esfera de cada ojo, o ambas (`422` si ninguna). Cuando hay valores valida rangos y pasos
+        de 0.25 y eje con cilindro; cuando hay fechas, que sean coherentes y vigentes; cuando hay foto, que sea del cliente y
+        exista en R2. Médico, cédula y fechas son opcionales. La revisión clínica es del admin.
       security:
         - bearerAuth: []
       requestBody:
@@ -943,6 +954,8 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
         "502":
           $ref: "#/components/responses/Problem"
@@ -1054,8 +1067,8 @@ paths:
         Transiciones: `paid` → `preparing` | `cancelled`; `preparing` → `shipped` | `cancelled`; `shipped` → `delivered`.
         `shipped` exige `tracking_carrier` y `tracking_number`. Con el pedido ya enviado se puede corregir la guía sin cambiar el estado.
         Cancelar un pedido que no salió devuelve su existencia al inventario; **no reembolsa**: el reembolso en Mercado Pago es manual (ver docs/ADMIN_ORDERS.md).
-        Un pedido con micas graduadas no pasa a `preparing` sin receta de armazones aprobada y con distancia pupilar.
-        `409` si la transición no es válida, falta la guía, la receta no está lista o el estado cambió mientras tanto.
+        La revisión de la receta ya no bloquea `preparing` (SPEC 29 de lentes-web): solo lo impide una receta de armazones rechazada en un pedido con micas graduadas.
+        `409` si la transición no es válida, falta la guía, la receta de armazones fue rechazada o el estado cambió mientras tanto.
       security:
         - bearerAuth: [admin]
       parameters:
@@ -3256,10 +3269,14 @@ components:
         phone: { type: string, pattern: "^[0-9]{10}$" }
         marketing_opt_in: { type: boolean, default: false }
     GuestPrescriptionInput:
-      type: object
-      required: [r2_key]
-      properties:
-        r2_key: { type: string, description: "Llave devuelta por /v1/guest/prescriptions/upload-url" }
+      description: |
+        Receta del invitado: foto, valores o ambos (foto o esfera de cada ojo). El tipo lo da el campo que la lleva
+        (`prescription_upload` o `glasses_prescription_upload`); `kind` se ignora.
+      allOf:
+        - $ref: "#/components/schemas/PrescriptionFields"
+        - type: object
+          properties:
+            r2_key: { type: string, nullable: true, description: "Llave devuelta por /v1/guest/prescriptions/upload-url; foto opcional" }
     GuestCheckoutInput:
       type: object
       required: [contact, address, captcha_token]
@@ -3269,11 +3286,11 @@ components:
         prescription_upload:
           allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
           nullable: true
-          description: Receta de lentes de contacto (solo el archivo)
+          description: Receta de lentes de contacto (opcional)
         glasses_prescription_upload:
           allOf: [{ $ref: "#/components/schemas/GuestPrescriptionInput" }]
           nullable: true
-          description: Receta de armazones (solo el archivo)
+          description: Receta de armazones; obligatoria con micas graduadas (esfera de cada ojo y `pd_mm`)
         captcha_token: { type: string, description: "Token de Cloudflare Turnstile" }
     GuestCheckoutResult:
       type: object
@@ -3352,8 +3369,15 @@ components:
         tracking_number: { type: string, nullable: true }
     Order:
       type: object
-      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account]
+      required: [id, number, status, subtotal_cents, shipping_cents, discount_cents, total_cents, created_at, items, has_account, prescriptions]
       properties:
+        prescriptions:
+          type: array
+          maxItems: 2
+          description: |
+            Recetas del pedido (SPEC 28 de lentes-web), con su estado y valores actuales: primero la de lentes de contacto,
+            luego la de armazones. Vacía si el pedido no lleva receta. Nunca trae el archivo.
+          items: { $ref: "#/components/schemas/OrderPrescription" }
         has_account: { type: boolean, description: "true si el pedido es de una cuenta (SPEC 27 de lentes-web)" }
         shipping_address:
           allOf: [{ $ref: "#/components/schemas/ShippingAddress" }]
@@ -3375,6 +3399,29 @@ components:
     RxStatus:
       type: string
       enum: [pending, approved, rejected]
+    OrderPrescription:
+      type: object
+      description: Receta de un pedido sin archivo, cédula ni id (SPEC 28 de lentes-web).
+      required: [kind, status, reject_reason, pd_mm, doctor_name, issued_at, expires_at, has_file, od, os]
+      properties:
+        kind: { $ref: "#/components/schemas/PrescriptionKind" }
+        status: { $ref: "#/components/schemas/RxStatus" }
+        reject_reason: { type: string, nullable: true }
+        pd_mm: { type: number, format: double, nullable: true }
+        doctor_name: { type: string, nullable: true }
+        issued_at: { type: string, format: date, nullable: true }
+        expires_at: { type: string, format: date, nullable: true }
+        has_file: { type: boolean, description: "La receta trae foto o archivo (nunca se expone)" }
+        od: { $ref: "#/components/schemas/OrderPrescriptionEye" }
+        os: { $ref: "#/components/schemas/OrderPrescriptionEye" }
+    OrderPrescriptionEye:
+      type: object
+      required: [sphere, cylinder, axis, addition]
+      properties:
+        sphere: { type: number, format: double, nullable: true }
+        cylinder: { type: number, format: double, nullable: true }
+        axis: { type: integer, nullable: true }
+        addition: { type: string, nullable: true }
     PrescriptionUploadInput:
       type: object
       required: [content_type, size_bytes]
@@ -3390,7 +3437,7 @@ components:
         expires_in: { type: integer, description: Segundos de vigencia de la URL }
     PrescriptionFields:
       type: object
-      required: [od_sphere, os_sphere, issued_at, expires_at, doctor_name]
+      description: Todos los valores son opcionales (SPEC 29 de lentes-web); una receta nueva necesita la foto o la esfera de cada ojo.
       properties:
         kind: { allOf: [{ $ref: "#/components/schemas/PrescriptionKind" }], description: Por defecto `contact_lens`. }
         pd_mm: { type: number, format: double, nullable: true, minimum: 40, maximum: 80, description: Distancia pupilar; solo recetas de armazones. }
@@ -3410,9 +3457,8 @@ components:
       allOf:
         - $ref: "#/components/schemas/PrescriptionFields"
         - type: object
-          required: [r2_key]
           properties:
-            r2_key: { type: string, description: Llave devuelta por upload-url; debe ser del cliente y existir en R2 }
+            r2_key: { type: string, nullable: true, description: "Llave devuelta por upload-url; foto opcional. Si viene, debe ser del cliente y existir en R2" }
     Prescription:
       allOf:
         - $ref: "#/components/schemas/PrescriptionFields"

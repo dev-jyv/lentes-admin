@@ -5,8 +5,16 @@
  * API de la tienda en línea de lentes de contacto. Fuente de verdad del contrato con lentes-web.
  * OpenAPI spec version: 0.1.0
  */
+import type { PrescriptionFields } from './prescriptionFields';
 
-export interface GuestPrescriptionInput {
-  /** Llave devuelta por /v1/guest/prescriptions/upload-url */
-  r2_key: string;
-}
+/**
+ * Receta del invitado: foto, valores o ambos (foto o esfera de cada ojo). El tipo lo da el campo que la lleva
+ * (`prescription_upload` o `glasses_prescription_upload`); `kind` se ignora.
+ */
+export type GuestPrescriptionInput = PrescriptionFields & ({
+  /**
+     * Llave devuelta por /v1/guest/prescriptions/upload-url; foto opcional
+     * @nullable
+     */
+  r2_key?: string | null;
+});
