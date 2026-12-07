@@ -7,6 +7,9 @@
  */
 import type { PrescriptionKind } from './prescriptionKind';
 
+/**
+ * Todos los valores son opcionales (SPEC 29 de lentes-web); una receta nueva necesita la foto o la esfera de cada ojo.
+ */
 export interface PrescriptionFields {
   /** Por defecto `contact_lens`. */
   kind?: PrescriptionKind;
@@ -17,23 +20,23 @@ export interface PrescriptionFields {
      * @nullable
      */
   pd_mm?: number | null;
-  od_sphere: number;
+  od_sphere?: number;
   /** @nullable */
   od_cylinder?: number | null;
   /** @nullable */
   od_axis?: number | null;
   /** @nullable */
   od_addition?: string | null;
-  os_sphere: number;
+  os_sphere?: number;
   /** @nullable */
   os_cylinder?: number | null;
   /** @nullable */
   os_axis?: number | null;
   /** @nullable */
   os_addition?: string | null;
-  issued_at: string;
-  expires_at: string;
-  doctor_name: string;
+  issued_at?: string;
+  expires_at?: string;
+  doctor_name?: string;
   /** @nullable */
   doctor_license?: string | null;
 }

@@ -7,7 +7,10 @@
  */
 import type { PrescriptionFields } from './prescriptionFields';
 
-export type PrescriptionInput = PrescriptionFields & {
-  /** Llave devuelta por upload-url; debe ser del cliente y existir en R2 */
-  r2_key: string;
-};
+export type PrescriptionInput = PrescriptionFields & ({
+  /**
+     * Llave devuelta por upload-url; foto opcional. Si viene, debe ser del cliente y existir en R2
+     * @nullable
+     */
+  r2_key?: string | null;
+});

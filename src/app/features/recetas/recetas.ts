@@ -34,11 +34,14 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 space-y-1">
               <p class="flex flex-wrap items-center gap-2 font-semibold">{{ r.customer_email }} <span class="pill font-medium">{{ r.kind === 'glasses' ? ('common.frames' | t) : ('common.contactLenses' | t) }}</span></p>
-              <p class="text-muted-foreground">{{ 'recetas.doctor' | t: { name: r.doctor_name } }}@if (r.doctor_license) { · {{ 'recetas.license' | t: { license: r.doctor_license } }} } · {{ 'recetas.issued' | t: { date: d(r.issued_at) } }} · {{ 'recetas.validUntil' | t: { date: d(r.expires_at) } }}</p>
+              <p class="text-muted-foreground">{{ meta(r) }}</p>
               <p class="text-xs text-muted-foreground">{{ 'recetas.uploaded' | t: { date: dt(r.created_at) } }}</p>
             </div>
             @if (r.file_url) { <a [href]="r.file_url" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">{{ 'pedido.viewFile' | t }}</a> }
           </div>
+          @if (!hasValues(r)) {
+            <p class="text-muted-foreground">{{ 'recetas.photoOnly' | t }}</p>
+          } @else {
           <table class="w-full max-w-md overflow-hidden rounded-lg bg-muted/60 text-sm">
             <caption class="sr-only">{{ 'recetas.grid.caption' | t }}</caption>
             <thead class="text-xs text-muted-foreground">
@@ -63,6 +66,7 @@ const fmt = (n: number | null | undefined) => (n == null ? '—' : n > 0 ? `+${n
               </tr>
             </tbody>
           </table>
+          }
           @if (r.kind === 'glasses') {
             <!-- Estado por receta: lo capturado y el error de una fila no se mezclan con los de otra. -->
             <form class="space-y-1.5" novalidate (submit)="savePd($event, r)">
@@ -113,9 +117,24 @@ export default class Recetas implements OnInit {
   protected readonly rejecting = signal<string | null>(null);
   protected readonly reason = signal('');
   protected f = fmt;
-  protected d = formatDate;
   protected dt = formatDateTime;
   protected val = (e: Event) => (e.target as HTMLTextAreaElement).value;
+
+  // Médico, cédula y fechas son opcionales (SPEC 29 de lentes-web): solo se muestra lo que trae la receta.
+  protected meta(r: AdminPrescription): string {
+    const parts = [
+      r.doctor_name ? t('recetas.doctor', { name: r.doctor_name }) : t('recetas.noDoctor'),
+      r.doctor_license ? t('recetas.license', { license: r.doctor_license }) : null,
+      r.issued_at ? t('recetas.issued', { date: formatDate(r.issued_at) }) : null,
+      r.expires_at ? t('recetas.validUntil', { date: formatDate(r.expires_at) }) : null,
+    ];
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  // Una receta solo con foto no trae graduación: la tabla quedaría en blanco.
+  protected hasValues(r: AdminPrescription): boolean {
+    return [r.od_sphere, r.os_sphere, r.od_cylinder, r.os_cylinder, r.od_axis, r.os_axis, r.od_addition, r.os_addition].some((v) => v != null && v !== '');
+  }
 
   ngOnInit() {
     return this.load();

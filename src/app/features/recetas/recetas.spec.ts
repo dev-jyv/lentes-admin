@@ -90,3 +90,25 @@ describe('Recetas: distancia pupilar por receta', () => {
     expect(el.querySelector('p[role=status]')?.textContent).toContain('2 recetas');
   });
 });
+
+describe('Recetas: campos opcionales (SPEC 29 de lentes-web)', () => {
+  it('una receta solo con foto no muestra fechas vacías ni la tabla de graduación', async () => {
+    const photoOnly = rx('r3', {
+      kind: 'contact_lens', od_sphere: undefined, os_sphere: undefined, issued_at: undefined, expires_at: undefined,
+      doctor_name: undefined, file_url: 'https://r2.example.com/r3.jpg',
+    });
+    const { el } = await setup({}, [photoOnly]);
+    const text = el.textContent ?? '';
+    expect(text).toContain('Sin médico');
+    expect(text).not.toContain('emitida');
+    expect(text).not.toContain('Invalid');
+    expect(text).toContain('Solo trae la foto');
+    expect(el.querySelector('table')).toBeNull();
+  });
+
+  it('con graduación y sin médico ni fechas, muestra la tabla', async () => {
+    const { el } = await setup({}, [rx('r4', { issued_at: undefined, expires_at: undefined, doctor_name: undefined })]);
+    expect(el.querySelector('table')).not.toBeNull();
+    expect(el.textContent).not.toContain('vigente hasta');
+  });
+});
