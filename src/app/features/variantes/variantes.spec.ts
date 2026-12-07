@@ -123,4 +123,69 @@ describe('Variantes (lista)', () => {
     });
     expect(el.querySelector('[role=alert]')?.textContent).toContain('No se encontró el producto');
   });
+
+  describe('producto con cientos de variantes', () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...variant, id: `v${i}`, sku: `SKU-${String(i).padStart(3, '0')}` }));
+    const rows = (el: HTMLElement) => el.querySelectorAll('tbody tr');
+    const status = (el: HTMLElement) => el.querySelector('#vfilter')?.parentElement?.querySelector('[role=status]')?.textContent?.trim();
+    const moreButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('más'));
+    const typeFilter = async (el: HTMLElement, settle: () => Promise<void>, value: string) => {
+      const input = el.querySelector<HTMLInputElement>('#vfilter')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await new Promise((r) => setTimeout(r, 200));
+      await settle();
+    };
+
+    it('pinta el primer tramo, anuncia cuántas se muestran y "Mostrar más" agrega el siguiente con el foco en su primera fila', async () => {
+      const { el, settle } = await setup({ adminListVariants: () => of({ items: many }) });
+      expect(rows(el)).toHaveLength(50);
+      expect(status(el)).toBe('Mostrando 50 de 120');
+      expect(moreButton(el)?.textContent?.trim()).toBe('Mostrar 50 más');
+
+      moreButton(el)!.click();
+      await settle();
+      expect(rows(el)).toHaveLength(100);
+      expect(status(el)).toBe('Mostrando 100 de 120');
+      expect(document.activeElement?.textContent).toContain('SKU-050');
+
+      moreButton(el)!.click();
+      await settle();
+      expect(rows(el)).toHaveLength(120);
+      expect(moreButton(el)).toBeUndefined();
+    });
+
+    it('el filtro busca en todas (no solo en las pintadas) tras una breve espera y vuelve al primer tramo', async () => {
+      const { el, settle } = await setup({ adminListVariants: () => of({ items: many }) });
+      const input = el.querySelector<HTMLInputElement>('#vfilter')!;
+      input.value = 'SKU-11';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      // Aún no se aplica: se espera a que termine de escribir.
+      expect(rows(el)).toHaveLength(50);
+
+      await typeFilter(el, settle, 'SKU-11');
+      expect([...rows(el)].map((r) => r.querySelector('td')?.textContent?.trim())).toEqual(
+        Array.from({ length: 10 }, (_, i) => `SKU-11${i}`),
+      );
+      expect(status(el)).toBe('Mostrando 10 de 10');
+      expect(moreButton(el)).toBeUndefined();
+
+      await typeFilter(el, settle, 'zzz');
+      expect(el.querySelector('tbody')?.textContent).toContain('Ninguna variante coincide con «zzz».');
+
+      await typeFilter(el, settle, '');
+      expect(rows(el)).toHaveLength(50);
+    });
+
+    it('el interruptor funciona en una variante que solo se ve tras filtrar', async () => {
+      const adminSetVariantActive = vi.fn((id: string) => of({ ...many.find((v) => v.id === id)!, active: false }));
+      const { el, settle } = await setup({ adminListVariants: () => of({ items: many }), adminSetVariantActive });
+      await typeFilter(el, settle, 'SKU-119');
+      switchOf(el).click();
+      await settle();
+      expect(adminSetVariantActive).toHaveBeenCalledWith('v119', { active: false });
+      expect(switchOf(el).getAttribute('aria-checked')).toBe('false');
+    });
+  });
 });

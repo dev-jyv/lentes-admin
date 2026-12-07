@@ -549,6 +549,8 @@
     "onDemandHelp": "Bajo pedido (se surte por pedido y no maneja existencia)",
     "filterSku": "Filtrar por SKU",
     "showing": "Mostrando {{shown}} de {{total}}",
+    "showMore": "Mostrar {{count}} más",
+    "noMatch": "Ninguna variante coincide con «{{query}}».",
     "baseCurve": "Curva base",
     "diameter": "Diámetro",
     "cosmeticColor": "Color (cosméticos)",
