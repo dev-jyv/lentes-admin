@@ -41,12 +41,12 @@ Four hooks enforce the gate. The three git hooks act only when `CLAUDECODE=1`: c
   - Concluding a conflicted merge or cherry-pick with `git commit` also goes through it.
 - **`.claude/hooks/post-commit`** (git hook) consumes the marker after a reviewed commit.
   - git runs it even with `--no-verify`. A commit that skipped pre-commit is recorded, with its branch, in `claude-review-violations` in the common git dir (`.git/`), so removing a worktree does not erase the record.
-  - The one exemption is a plain rebase replaying a commit of the branch's own history as is (same patch-id, and the source is not itself recorded). A `git cherry-pick` is recorded, because its source may never have gone through pre-commit.
+  - The one exemption is a plain rebase replaying a commit of the branch's own history as is (same patch-id, and the source is not itself recorded). A `git cherry-pick` is recorded, because its source may never have gone through pre-commit. To move reviewed commits onto a new base, such as `origin/main` after a PR was merged, use `git rebase --onto origin/main <old-base>` instead.
 - **`.claude/hooks/pre-push`** (git hook) refuses any push from this repository while a violation is recorded, from any worktree. It does not try to tell whether the push sends that commit, because a rebase or `git am` can carry its content under a new sha.
   - To clear one: run both reviews on that commit (`git show <sha>`), fix the findings in a new commit, and remove that commit's line from the file. The file is shared by every worktree, so leave other lines alone.
 - **`.claude/hooks/review-gate.sh`** (PreToolUse Bash hook, registered in `.claude/settings.json`) keeps the git hooks installed and executable in the shared `.git/hooks`, which covers every worktree.
   - An installed hook is replaced only by a higher `gate-version`, so bump it when you edit a hook.
-  - It refuses `push --no-verify`, which would skip pre-push, at any time and in any repository, including `lentes-api`: push without it. It accepts `--no-verify` only with commit, merge, rebase, am, cherry-pick, revert or pull, so a git alias cannot carry it.
+  - It refuses `push --no-verify`, which would skip pre-push, at any time and in any repository, including `lentes-api`: push without it. It accepts `--no-verify` only with commit, merge, rebase (without an exec), am, cherry-pick, revert or pull, and in read-only log, show or diff, so a git alias cannot carry it. Any other unquoted `--no-verify` in a command that pushes is refused too, even one that only mentions it; quoted text given to a command that does not run it, such as `echo` or `gh`, is not.
   - While a violation is recorded, it refuses every push, in any repository, because pre-push acts only when `CLAUDECODE=1`. It recognizes push, `subtree push`, `send-pack` and `http-push`, not a push hidden behind a git alias.
   - It refuses defining a git alias or shell function that holds `--no-verify`.
   - It refuses commits while `core.hooksPath` is set anywhere, because git would ignore `.git/hooks`.
@@ -61,6 +61,7 @@ Limits:
 - A rebase that squashes or fixes up commits creates new combinations and is recorded. Review the result and clear the entry before pushing.
 - A revert, including a range revert, writes new content and is recorded. Review it and clear the entry before pushing.
 - An interactive rebase that drops or reorders commits replays each one as is, so nothing is recorded, although the result is a combination nobody reviewed. Review it before pushing.
+- The `--no-verify` check does not follow indirection: a quoted variable value run later (`C="..."; eval "$C"`), or a `git -c` value or environment variable that git runs (`core.editor`, `diff.external`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR` that adds exec lines, `GIT_EXTERNAL_DIFF`), is not read. Do not hide git commands that way.
 - The gate keeps a cooperative agent honest. It cannot stop deliberate evasion, such as editing these hooks.
 
 Never write the marker without running both reviews.

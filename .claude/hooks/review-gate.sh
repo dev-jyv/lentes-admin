@@ -96,10 +96,11 @@ pre=$(printf '%s\n' "$cmd" \
   | perl -0777 -pe 's/(?<!\S)(-[abd-zA-Z]*m|--message)(=|\s*)((?:\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*"|\\.)+)/ index($3, "\$(") >= 0 || index($3, "\x60") >= 0 ? $& : " " /gse;
                     s/([A-Za-z_][A-Za-z0-9_]*)=((?:\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")+)/ index($2, "\$(") >= 0 || index($2, "\x60") >= 0 ? $& : "$1=Q" /gse;
                     s/\\\n/ /g')
-# An empty quoted value becomes EMPTY, so `git config core.hooksPath ""` does not read as a bare key lookup.
-simple=$(printf '%s\n' "$pre" | perl -pe 's/(?<![^\s=])(""|\x27\x27)(?!\S)/EMPTY/g' | tr -d "'\"" | tr ';&|(){}`' '\n\n\n\n\n\n\n\n')
+# An empty quoted value becomes EMPTY, so `git config core.hooksPath ""` does not read as a bare key lookup. The & of a
+# redirection (2>&1, &>f) is dropped so it does not split the command, and backslashes go (\git, CLAUDE\CODE).
+simple=$(printf '%s\n' "$pre" | perl -pe 's/(?<![^\s=])(""|\x27\x27)(?!\S)/EMPTY/g; s/(?<=[<>])&|&(?=>)//g' | tr -d "'\"" | tr -d '\\' | tr ';&|(){}`' '\n\n\n\n\n\n\n\n')
 opts='([[:space:]]+(-[uSCg]|--unset|--chdir|--user|--group)[[:space:]]+[^[:space:]]+|[[:space:]]+-[^[:space:]]*)*'
-prefix="[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|([^[:space:]]*/)?(exec|xargs|eval|source)|([^[:space:]]*/)?(command|time|nice|nohup|stdbuf|caffeinate|timeout)${opts}([[:space:]]+[0-9][0-9.]*[smhd]?)*|if|then|else|elif|while|until|do|!|([^[:space:]]*/)?(ba|z|da|k)?sh([[:space:]]+[-+]o[[:space:]]+[^[:space:]]+|[[:space:]]+-[a-zA-Z]*)*[[:space:]]+-[a-zA-Z]*c[a-zA-Z]*|([^[:space:]]*/)?env${opts}|([^[:space:]]*/)?sudo${opts})[[:space:]]+)*"
+prefix="[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9]*(>>?|<|&>)&?[[:space:]]*[^[:space:]]+|([^[:space:]]*/)?(exec|xargs|eval|source)|([^[:space:]]*/)?(command|time|nice|nohup|stdbuf|caffeinate|timeout)${opts}([[:space:]]+[0-9][0-9.]*[smhd]?)*|if|then|else|elif|while|until|do|!|([^[:space:]]*/)?(ba|z|da|k)?sh([[:space:]]+[-+]o[[:space:]]+[^[:space:]]+|[[:space:]]+-[a-zA-Z]*)*[[:space:]]+-[a-zA-Z]*c[a-zA-Z]*|([^[:space:]]*/)?env${opts}|([^[:space:]]*/)?sudo${opts})[[:space:]]+)*"
 git_lines=$(printf '%s\n' "$simple" | grep -E "^${prefix}([^[:space:]]*/)?git([[:space:]]|\$)")
 sub() { printf '%s\n' "$git_lines" | grep -Eq "[[:space:]]$1([[:space:]]|\$)"; }
 # git's global options with their values, as in `git [global options] <subcommand>`.
@@ -110,12 +111,13 @@ committing() { sub commit || sub push; } # loose on purpose: only used to decide
 
 # 2. `push --no-verify` skips pre-push, the hook that refuses pushes while an unreviewed commit is recorded, so it is
 #    refused at any time and in any repository (git accepts abbreviations down to --no-veri); nothing in the workflow
-#    needs it. --no-verify is accepted only with a subcommand known not to push (commit, merge, rebase, am,
-#    cherry-pick, revert, pull), so a git alias cannot carry it. A commit made in the same command, or by a script, is
-#    recorded only while the command runs, after this check. It is matched on each simple command that runs git, found
-#    in the whole command text, so wrappers, scripts passed to a shell, heredocs fed to a shell and $(...) do not hide
-#    it; commit message values, quoted text given to other commands and the body of a heredoc not fed to a shell are
-#    left out. Defining an alias or shell function that holds --no-verify is refused too. pre-push acts only when
+#    needs it. --no-verify is accepted only with a subcommand known not to push (commit, merge, rebase without an
+#    exec, am, cherry-pick, revert, pull) or a read-only one (log, show, diff), so a git alias cannot carry it. A shell
+#    command that pushes and holds the flag is refused however redirections or braces split it. A commit made in the
+#    same command, or by a script, is recorded only while the command runs, after this check. It is matched on each
+#    simple command that runs git, found in the whole command text, so wrappers, scripts passed to a shell, heredocs fed
+#    to a shell and $(...) do not hide it; commit message values, quoted text given to other commands and the body of
+#    a heredoc not fed to a shell are left out. Defining an alias or shell function that holds --no-verify is refused too. pre-push acts only when
 #    CLAUDECODE=1, so while a violation is recorded every push is refused here as well, in any repository.
 noverify='--no-veri[a-z]*'
 violations() { cat "$common/claude-review-violations" "$common"/worktrees/*/claude-review-violations 2>/dev/null; }
@@ -155,16 +157,25 @@ unq() { tr -d "'\"\001\002"; }
 qtext=$(printf '%s\n' "$text" \
   | perl -0777 -pe 's/(?<!\S)(-[abd-zA-Z]*m|--message)(=|\s*)((?:\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")+)/ index($3, "\$(") >= 0 || index($3, "\x60") >= 0 ? $& : " " /gse' \
   | perl -0777 -pe 'my $src = $_; s{(\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")}{
-      my $q = $1; my $before = substr($src, 0, $-[0]); $before =~ s/.*[;&|(\n]//s;
-      my ($w) = $before =~ /^\s*(?:[A-Za-z_]\w*=\S*\s+)*(\S+)/; $w = "" unless defined $w; $w =~ s{.*/}{};
-      ($q =~ /^"/ && $q =~ /\$\(|\x60/) || $w eq ""
+      my $q = $1; my $before = substr($src, 0, $-[0]);
+      # Earlier quoted spans keep only their word characters, so `fix(claude)` or `{print}` in them splits nothing.
+      $before =~ s{(\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")}{ (my $c = $1) =~ s/[^\w.\/=\$-]//g; $c }ge;
+      # Closed $(...), ${...} and backtick pairs are words (\x03); what is left of ( ) { } ` opens or ends a command.
+      1 while $before =~ s/\$\([^()]*\)/\x03/; $before =~ s/\$\{[^{}]*\}/\x03/g; $before =~ s/\x60[^\x60]*\x60/\x03/g;
+      $before =~ s/.*(?:[;|(){}\x60\n]|(?<![<>])&(?![>]))//s; # not the & of 2>&1 or &>file
+      # Skip keywords, assignments and leading redirections (>/dev/null, 2>&1, &>f); the command word loses its quotes.
+      my $lead = qr/(?:(?:if|then|else|elif|do|while|until|!)\s+|[A-Za-z_]\w*=\S*\s+|\d*(?:>>?|<|&>)&?\s*\S+\s+)*/;
+      my $inword = $before =~ /^\s*$lead\S*$/; # still inside the command word (g"i"t, "git")
+      my ($w) = $before =~ /^\s*$lead(\S+)/; $w = "" unless defined $w; $w =~ tr/"\x27//d; $w =~ s{.*/}{};
+      # A command word built from a substitution or variable ($(true)git, $G) could be git: keep the text.
+      $inword || ($q =~ /^"/ && $q =~ /\$\(|\x60/) || $w eq "" || $w =~ /[\x03\$]/
         || $w =~ /^(?:(?:ba|z|da|k)?sh|eval|ssh|xargs|git|env|sudo|su|nohup|timeout|time|command|exec|nice|stdbuf|caffeinate|watch|parallel|alias)$/
         ? $q : "Q" }gse')
 # Simple commands (comments were dropped by the tokenizer); `cmds` are those that run git (wrappers, `sh -c`, $(...) and heredocs fed to a
 # shell included).
 qlines=$(printf '%s\n' "$qtext" \
   | perl -0777 -pe 's/([A-Za-z_][A-Za-z0-9_]*)=((?:\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")+)/ index($2, "\$(") >= 0 || index($2, "\x60") >= 0 ? $& : "$1=Q" /gse' \
-  | unq | tr ';&|(){}`' '\n\n\n\n\n\n\n\n')
+  | unq | perl -pe 's/(?<=[<>])&|&(?=>)//g' | tr ';&|(){}`' '\n\n\n\n\n\n\n\n')
 cmds=$(printf '%s\n' "$qlines" | grep -E "^${prefix}([^[:space:]]*/)?git([[:space:]]|\$)")
 # The git subcommand of each line (after git's global options).
 sub_of() { G="$gopts" perl -ne 'print "$+{s}\n" if /(?:^|[\s\/])git$ENV{G}\s+(?<s>\S+)/'; }
@@ -174,8 +185,30 @@ pushes=$(printf '%s\n' "$cmds" | while IFS= read -r l; do
     (subtree) printf '%s\n' "$l" | grep -Eq '[[:space:]]push([[:space:]]|$)' && printf '%s\n' "$l" ;;
   esac
 done)
+# Whole shell commands (redirections, braces and $(...) stay inside), so a push is seen whatever splits it into simple
+# commands (`git push 2>&1 --no-verify`, `git push {--no-verify,}`). psub turns each $(...) or backtick substitution
+# into SUB before the subcommand is read, so `git -C "$(git rev-parse --show-toplevel)" push` reads as a push (what
+# runs inside is checked on its own line in cmds).
+plines=$(printf '%s\n' "$qtext" \
+  | perl -0777 -pe 's/([A-Za-z_][A-Za-z0-9_]*)=((?:\x27[^\x27]*\x27|"(?:[^"\\]|\\.)*")+)/ index($2, "\$(") >= 0 || index($2, "\x60") >= 0 ? $& : "$1=Q" /gse' \
+  | unq | perl -pe 's/\|\||&&|;|(?<![<>&])&(?![<>&])|(?<![|])\|(?![|&])/\n/g')
+psub() { perl -pe '1 while s/\$\([^()]*\)/SUB/; s/\x60[^\x60]*\x60/SUB/g'; }
+# A command word that is a variable or substitution ($G, ${G}, SUB) could be git: with a push word it counts as a push,
+# and so does a git subcommand that comes from one (`git $(echo push)`).
+varcmd="^${prefix}(\\\$|SUB)"
+ppush=$(printf '%s\n' "$plines" | psub | grep -E "^${prefix}([^[:space:]]*/)?git([[:space:]]|\$)|${varcmd}" | while IFS= read -r l; do
+  if printf '%s\n' "$l" | grep -Eq "$varcmd"; then
+    printf '%s\n' "$l" | grep -Eq '[[:space:]](push|send-pack|http-push)([[:space:]]|$)' && printf '%s\n' "$l"
+    continue
+  fi
+  case $(printf '%s\n' "$l" | psub | sub_of) in
+    (push | send-pack | http-push | SUB | \$*) printf '%s\n' "$l" ;;
+    (subtree) printf '%s\n' "$l" | grep -Eq '[[:space:]]push([[:space:]]|$)' && printf '%s\n' "$l" ;;
+  esac
+done)
 v=$(violations | tr '\n' ';')
-clear="Run /code-review high and a focused security-audit on each one you are clearing (git show <sha>), fix what they find in a new commit, then remove only those commits' lines from $common/claude-review-violations; the file is shared by every worktree, so leave other sessions' lines alone."
+vfiles=$(for f in "$common/claude-review-violations" "$common"/worktrees/*/claude-review-violations; do [ -s "$f" ] && printf '%s\n' "$f"; done | paste -sd ' ' -)
+clear="Run /code-review high and a focused security-audit on each one you are clearing (git show <sha>), fix what they find in a new commit, then remove only those commits' lines from ${vfiles:-$common/claude-review-violations} (shared by every worktree, so leave other sessions' lines alone)."
 
 if printf '%s' "$text" | unq | grep -Eq -- "$noverify"; then
   # Definitions in command position only: `alias x=...`, `git config alias.x ...` / `-c alias.x=...`, `f() { ... }`,
@@ -189,22 +222,34 @@ if printf '%s' "$text" | unq | grep -Eq -- "$noverify"; then
   # --no-verify only on a git line whose subcommand is known not to push (so `git p --no-verify` through an alias is
   # refused). With a push in the command, --no-verify anywhere else (echo ... | xargs git push, backticks, $(...)) is
   # refused too.
-  # Read-only subcommands (log, grep, show, diff) may mention it. A rebase with -x / --exec runs commands, so it is not
+  # Read-only subcommands (log, show, diff) may mention it. A rebase with -x / --exec runs commands, so it is not
   # accepted with --no-verify.
-  ok='commit|merge|rebase|am|cherry-pick|revert|pull|log|grep|show|diff'
+  ok='commit|merge|rebase|am|cherry-pick|revert|pull|log|show|diff'
   bad=$(printf '%s\n' "$cmds" | grep -E -- "$noverify" | sub_of | grep -Evx "$ok"
-    printf '%s\n' "$cmds" | grep -E -- "$noverify" | grep -E '[[:space:]](-x|--exec)([[:space:]=]|$)')
+    printf '%s\n' "$cmds" | grep -E -- "$noverify" | while IFS= read -r l; do
+      printf '%s\n' "$l" | sub_of | grep -qx rebase \
+        && printf '%s\n' "$l" | grep -Eq '[[:space:]](-[a-zA-Z]*x[^[:space:]]*|--ex[a-z]*)([[:space:]=]|$)' && printf '%s\n' "$l"
+    done)
   stray=$(printf '%s\n' "$qlines" | grep -E -- "$noverify" | while IFS= read -r l; do
     printf '%s\n' "$l" | grep -Eq "^${prefix}([^[:space:]]*/)?git([[:space:]]|\$)" \
       && printf '%s\n' "$l" | sub_of | grep -Eqx "$ok" || printf '%s\n' "$l"
   done)
-  if [ -n "$bad" ] || { [ -n "$pushes" ] && [ -n "$stray" ]; }; then
+  # A whole command that pushes and holds the flag, or a rebase that holds it with an exec, is refused (see plines).
+  pnv=$(printf '%s\n' "$plines" | grep -E -- "$noverify" | while IFS= read -r l; do
+    if printf '%s\n' "$l" | psub | grep -Eq "$varcmd"; then printf '%s\n' "$l"; continue; fi
+    s=$(printf '%s\n' "$l" | psub | sub_of)
+    case $s in
+      (push | send-pack | http-push | subtree | SUB | \$*) printf '%s\n' "$l" ;;
+      (rebase) printf '%s\n' "$l" | psub | grep -Eq '[[:space:]](-[a-zA-Z]*x[^[:space:]]*|--ex[a-z]*)([[:space:]=]|$)' && printf '%s\n' "$l" ;;
+    esac
+  done)
+  if [ -n "$bad" ] || [ -n "$pnv" ] || { [ -n "$pushes" ] && [ -n "$stray" ]; }; then
     deny "$gate: do not use --no-verify with push (or a git alias), in any repository; it skips the pre-push review hook. Push without it.${v:+ These commits are recorded as unreviewed: $v $clear}"
   fi
 fi
 
 # pre-push acts only when CLAUDECODE=1, so while a violation is recorded refuse every push here too, in any repository.
-if [ -n "$v" ] && [ -n "$pushes" ]; then
+if [ -n "$v" ] && { [ -n "$pushes" ] || [ -n "$ppush" ]; }; then
   deny "$gate: push refused; these commits skipped the review (pre-commit was bypassed): $v $clear A push in another repository is refused too while this one has entries; run it after clearing them, or from your own terminal."
 fi
 
@@ -232,7 +277,7 @@ if printf '%s\n' "$git_lines" | grep -Eq "(^|[[:space:]/])git${gopts}[[:space:]]
   deny "$gate: do not use commit-tree / update-ref / fast-import / replay / send-pack / http-push; they skip the review hooks. Use git commit and git push."
 fi
 # Anywhere (also inside `sh -c`, xargs ...), except in a command that only prints or reads text (`echo CLAUDECODE=1`).
-cc='CLAUDECODE[[:space:]]*=|(unset|-u|--unset|export[[:space:]]+-n|(declare|typeset)[[:space:]]+\+x)[[:space:]=]+([^[:space:]]+[[:space:]]+)*CLAUDECODE|(^|[[:space:]])env([[:space:]]+-[^[:space:]]*)*[[:space:]]+(-[a-zA-Z0-9]*i[a-zA-Z0-9]*|-|--ignore-environment)([[:space:]]|$)'
+cc='CLAUDECODE[[:space:]]*=|(unset|-u|--unset|export[[:space:]]+-n|(declare|typeset)[[:space:]]+\+x)[[:space:]=]+([^[:space:]]+[[:space:]]+)*CLAUDECODE([^A-Za-z0-9_]|$)|(^|[[:space:]])-u[=]?CLAUDECODE([^A-Za-z0-9_]|$)|(^|[[:space:]])env([[:space:]]+-[^[:space:]]*)*[[:space:]]+(-[a-zA-Z0-9]*i[a-zA-Z0-9]*|-|--ignore-environment)([[:space:]]|$)'
 readers='^[[:space:]]*(echo|printf|cat|grep|egrep|rg|sed|awk|jq|head|tail|less|test|\[|gh)([[:space:]]|$)'
 if committing && printf '%s\n' "$simple" | grep -Ev "$readers" | grep -Eq "$cc"; then
   deny "$gate: do not change CLAUDECODE or clear the environment around a commit or push; the review hooks rely on it."
