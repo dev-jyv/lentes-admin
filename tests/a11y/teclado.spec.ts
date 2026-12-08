@@ -87,7 +87,11 @@ test.describe('Accesibilidad: teclado y mensajes', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('textbox', { name: 'Número de guía' })).toBeFocused();
     await page.keyboard.type('E2E-A11Y-GUIA');
+    // El botón se habilita en el siguiente ciclo de detección de cambios: sin esperar, Tab lo salta y cae en Cancelar.
+    const confirm = page.getByRole('region', { name: 'Cambiar estado' }).getByRole('button', { name: 'Marcar enviado' });
+    await expect(confirm).toBeEnabled();
     await page.keyboard.press('Tab');
+    await expect(confirm).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'Estado actualizado: Enviado.' })).toBeAttached();
     await expect(page.getByRole('button', { name: 'Marcar entregado' })).toBeFocused();

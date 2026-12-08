@@ -8,12 +8,16 @@ test.use({ video: 'off', trace: 'off' });
 // Cada prueba recorre varias pantallas en tres modos.
 test.describe.configure({ timeout: 240_000 });
 
-/** Dirección del primer enlace `name` de la lista en `list` (la del registro que se audita). */
-async function firstHref(page: Page, list: string, name: string | RegExp): Promise<string> {
+/**
+ * Dirección del primer enlace `name` de la lista en `list` (la del registro que se audita), o null si la lista
+ * está vacía (p. ej. la base local no siembra tratamientos). Se espera la tabla antes de decidir.
+ */
+async function firstHref(page: Page, list: string, name: string | RegExp): Promise<string | null> {
   await page.goto(list);
   const link = page.getByRole('link', { name, exact: typeof name === 'string' }).first();
-  await expect(link).toBeVisible({ timeout: 20_000 });
-  return (await link.getAttribute('href'))!;
+  const empty = page.getByRole('cell', { name: /^Aún no hay / });
+  await expect(link.or(empty)).toBeVisible({ timeout: 20_000 });
+  return (await link.isVisible()) ? link.getAttribute('href') : null;
 }
 
 /** Lista, alta y edición de un CRUD con la ruta de edición del primer registro. */
@@ -28,6 +32,11 @@ function crud(id: string, title: string, list: string, listHeading: string, newP
       await settle(page, newHeading);
     });
     const edit = await firstHref(page, list, editName);
+    if (!edit) {
+      // Sin test.skip: ocultaría los fallos (soft) de la lista y el alta ya auditadas.
+      test.info().annotations.push({ type: 'sin edición', description: `Sin registros en ${title} para auditar la edición.` });
+      return;
+    }
     await auditScreen(page, `${title}, edición`, async () => {
       await page.goto(edit);
       await settle(page, editHeading);
