@@ -1,25 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Location } from '@angular/common';
-import { Component, computed, inject, Injector, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, Injector, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DefaultService } from '../../api/generated/default/default.service';
 import { ProductCategory } from '../../api/generated/model';
 import type { AdminProduct, AdminVariant } from '../../api/generated/model';
-import { auditWho } from '../../core/audit';
 import { CatalogStore } from '../../core/catalogs';
-import { formatDateTime } from '../../core/format';
 import { t, TPipe } from '../../core/i18n';
-import { formatMxn } from '../../core/money';
 import { importErrors, problemMessage } from '../../core/problem';
-import { opticSummary } from '../../core/variant-form';
+import { FILTER_DEBOUNCE_MS, filterBySku, nextStep, ROWS_STEP, variantRow } from '../../core/variant-rows';
 import { ActiveSwitch } from '../../shared/active-switch';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { ReturnFocus } from '../../shared/focus';
+import { focusAfterRender, ReturnFocus } from '../../shared/focus';
 import { StockAdjust } from '../inventario/stock-adjust';
-
-/** Una tabla con miles de filas congela el navegador: se pinta hasta este tope y se filtra por SKU. */
-const MAX_ROWS = 200;
 
 const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5 0 0 0 1.5-1.5l1-12.5M9 7V4.5h6V7';
 
@@ -68,10 +62,11 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
     }
 
     @if (loadError()) { <p role="alert" class="alert-error mb-4">{{ loadError() }}</p> }
-    @if (variants().length > maxRows) {
+    <!-- Con cientos de variantes la tabla se pinta por tramos; el filtro busca en todas, no solo en las pintadas. -->
+    @if (variants().length > rowsStep) {
       <div class="mb-3 flex flex-wrap items-center gap-3">
         <label for="vfilter" class="text-sm font-medium">{{ 'variantes.filterSku' | t }}</label>
-        <input id="vfilter" class="field optic" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        <input id="vfilter" class="field optic" [value]="filterText()" (input)="typeFilter($any($event.target).value)" />
         <p role="status" class="text-sm text-muted-foreground">{{ 'variantes.showing' | t: { shown: visible().length, total: filtered().length } }}</p>
       </div>
     }
@@ -93,6 +88,7 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
         </tr></thead>
         <tbody>
           @for (v of visible(); track v.id) {
+            @let r = row(v);
             <tr>
               <td class="optic min-w-28 font-medium wrap-anywhere">{{ v.sku }}</td>
               @if (isFrame()) {
@@ -104,21 +100,19 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
                 </td>
               } @else if (!isSolution()) {
                 <td [attr.data-label]="'variantes.rx' | t">
-                  @if (optics(v); as o) {
-                    <span class="optic block max-w-60">
-                      <span class="flex flex-wrap gap-x-2.5">
-                        @for (x of o.rx; track $index) { <span class="whitespace-nowrap">{{ x }}</span> } @empty { — }
-                      </span>
-                      @if (o.fit.length) {
-                        <span class="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
-                          @for (x of o.fit; track $index) { <span class="whitespace-nowrap">{{ x }}</span> }
-                        </span>
-                      }
+                  <span class="optic block max-w-60">
+                    <span class="flex flex-wrap gap-x-2.5">
+                      @for (x of r.rx; track $index) { <span class="whitespace-nowrap">{{ x }}</span> } @empty { — }
                     </span>
-                  }
+                    @if (r.fit.length) {
+                      <span class="flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
+                        @for (x of r.fit; track $index) { <span class="whitespace-nowrap">{{ x }}</span> }
+                      </span>
+                    }
+                  </span>
                 </td>
               }
-              <td class="text-right font-semibold whitespace-nowrap tabular-nums" [attr.data-label]="'common.price' | t">{{ money(v.price_cents) }}</td>
+              <td class="text-right font-semibold whitespace-nowrap tabular-nums" [attr.data-label]="'common.price' | t">{{ r.price }}</td>
               <td class="text-right tabular-nums" [attr.data-label]="'inventario.stock' | t">
                 <span>
                   @if (v.on_demand) { <span class="pill">{{ 'variantes.onDemand' | t }}</span> } @else {
@@ -130,15 +124,15 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
               </td>
               <td [attr.data-label]="'audit.createdCol' | t">
                 <span>
-                  <span class="block">{{ local(v.created_by_email) }}<wbr />{{ domain(v.created_by_email) }}</span>
-                  <span class="block text-xs text-muted-foreground">{{ when(v.created_at) }}</span>
+                  <span class="block">{{ r.created.local }}<wbr />{{ r.created.domain }}</span>
+                  <span class="block text-xs text-muted-foreground">{{ r.created.when }}</span>
                 </span>
               </td>
               <td [attr.data-label]="'audit.updatedCol' | t">
-                @if (v.updated_at) {
+                @if (r.updated; as u) {
                   <span>
-                    <span class="block">{{ local(v.updated_by_email) }}<wbr />{{ domain(v.updated_by_email) }}</span>
-                    <span class="block text-xs text-muted-foreground">{{ when(v.updated_at) }}</span>
+                    <span class="block">{{ u.local }}<wbr />{{ u.domain }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ u.when }}</span>
                   </span>
                 } @else { — }
               </td>
@@ -156,11 +150,18 @@ const TRASH = 'M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5A1.5 1.5 0 0 0 8 21h8a1.5 1.5
               </td>
             </tr>
           } @empty {
-            <tr><td [attr.colspan]="columns()" class="empty">{{ 'variantes.empty' | t }}</td></tr>
+            <tr><td [attr.colspan]="columns()" class="empty">
+              {{ variants().length ? ('variantes.noMatch' | t: { query: filter().trim() }) : ('variantes.empty' | t) }}
+            </td></tr>
           }
         </tbody>
       </table>
     </div>
+    @if (remaining() > 0) {
+      <div class="mt-4 flex justify-center">
+        <button type="button" class="btn btn-secondary" (click)="showMore()">{{ 'variantes.showMore' | t: { count: remaining() } }}</button>
+      </div>
+    }
   `,
 })
 export default class Variantes implements OnInit {
@@ -183,16 +184,22 @@ export default class Variantes implements OnInit {
   protected readonly query = computed(() => ({ categoria: this.category() }));
   protected colorLabel = (c: string | null | undefined) => this.catalogs.label('frame_color', c);
   protected swatchOf = (c: string | null | undefined) => this.catalogs.swatch('frame_color', c);
-  protected readonly optics = opticSummary;
+  protected readonly row = variantRow;
 
   protected readonly variants = signal<AdminVariant[]>([]);
-  protected readonly maxRows = MAX_ROWS;
+  protected readonly rowsStep = ROWS_STEP;
+  /** Lo que se escribe en el filtro; `filter` es lo aplicado, unos milisegundos después de la última tecla. */
+  protected readonly filterText = signal('');
   protected readonly filter = signal('');
-  protected readonly filtered = computed(() => {
-    const q = this.filter().trim().toLowerCase();
-    return q ? this.variants().filter((v) => v.sku.toLowerCase().includes(q)) : this.variants();
-  });
-  protected readonly visible = computed(() => this.filtered().slice(0, MAX_ROWS));
+  private filterTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Filtro, interruptor, ajuste y eliminar trabajan sobre todas las variantes; solo se pintan `limit` filas. */
+  protected readonly filtered = computed(() => filterBySku(this.variants(), this.filter()));
+  /** Vuelve al primer tramo cada vez que cambia el filtro. */
+  private readonly limit = linkedSignal({ source: this.filter, computation: () => ROWS_STEP });
+  protected readonly visible = computed(() => this.filtered().slice(0, this.limit()));
+  /** Cuántas agrega el siguiente "Mostrar más" (0: ya se ven todas). */
+  protected readonly remaining = computed(() => nextStep(this.visible().length, this.filtered().length));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly adjusting = signal<AdminVariant | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -209,17 +216,24 @@ export default class Variantes implements OnInit {
   protected readonly importError = signal<string | null>(null);
   protected readonly rowErrors = signal<{ row: number; message: string }[]>([]);
 
-  protected readonly money = formatMxn;
-  protected readonly when = formatDateTime;
   protected readonly trash = TRASH;
-  /** Correo partido antes de la @ (con <wbr>) para que las columnas de auditoría no ensanchen la tabla. */
-  protected local(email: string | null): string {
-    const at = email?.indexOf('@') ?? -1;
-    return at > 0 ? email!.slice(0, at) : auditWho(email);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.filterTimer));
   }
-  protected domain(email: string | null): string {
-    const at = email?.indexOf('@') ?? -1;
-    return at > 0 ? email!.slice(at) : '';
+
+  /** Cada tecla reinicia la espera: con cientos de filas, pintar en cada pulsación traba la escritura. */
+  protected typeFilter(value: string) {
+    this.filterText.set(value);
+    clearTimeout(this.filterTimer);
+    this.filterTimer = setTimeout(() => this.filter.set(value), FILTER_DEBOUNCE_MS);
+  }
+
+  /** Pinta el siguiente tramo y lleva el foco a su primera fila, para seguir desde ahí con teclado o lector. */
+  protected showMore() {
+    const first = this.visible().length;
+    this.limit.update((n) => n + ROWS_STEP);
+    focusAfterRender(this.injector, () => this.host.nativeElement.querySelectorAll('tbody tr')[first]?.querySelector('td'));
   }
 
   async ngOnInit() {
