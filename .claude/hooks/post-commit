@@ -1,0 +1,57 @@
+#!/bin/sh
+# lentes-admin commit review gate (git post-commit). gate-version: 11
+# Installed into the repository's common .git/hooks by .claude/hooks/review-gate.sh; edit this copy, not the installed one.
+# Applies only to commits run by Claude Code (CLAUDECODE=1).
+#
+# git runs post-commit even with --no-verify, so this catches a commit that skipped pre-commit: it records the commit
+# in claude-review-violations in the common git dir (so removing a worktree does not erase it), and pre-push refuses
+# every push until it is reviewed (review-gate.sh refuses `push --no-verify`). After a reviewed commit it consumes the marker,
+# so one review cannot be reused for a later commit.
+[ "${CLAUDECODE:-}" = 1 ] || exit 0
+
+gitdir=$(git rev-parse --absolute-git-dir) || exit 0
+# If the common dir cannot be resolved, record in this worktree's git dir; pre-push reads both places.
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+if [ ! -d "$common" ]; then # git < 2.31 has no --path-format
+  c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && common=$(cd "$c" 2>/dev/null && pwd -P) || common=""
+fi
+[ -d "$common" ] || common=$gitdir
+violations="$common/claude-review-violations"
+marker="$gitdir/claude-review-ok"
+tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null) || exit 0
+
+if [ -f "$marker" ] && [ "$(cat "$marker")" = "$tree" ]; then
+  rm -f "$marker"
+  exit 0
+fi
+
+# The only exemption: a pick of a plain rebase (git sets CHERRY_PICK_HEAD for each) that copies, as is (same patch-id),
+# a commit from the rebased branch's own history (an ancestor of ORIG_HEAD) that is not listed as a violation. A plain
+# `git cherry-pick` is recorded: its source can be any object (a stash commit, a fetched commit) that never went
+# through pre-commit. Anything else made without pre-commit is recorded too, including edits during a rebase,
+# squash/fixup rebases and reverts; when in doubt, record (the cost is reviewing before the push).
+if { [ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ]; } \
+  && git rev-parse -q --verify CHERRY_PICK_HEAD >/dev/null 2>&1; then # a ref, not always a file (reftable)
+  src=$(git rev-parse CHERRY_PICK_HEAD 2>/dev/null)
+  pid=--verbatim; echo | git patch-id --verbatim >/dev/null 2>&1 || pid=--stable # --verbatim needs git 2.39
+  # No context lines (-U0): a clean rebase onto a base that changed nearby lines still matches. --verbatim keeps
+  # whitespace changes significant. Two empty patches match only when the new commit really changes nothing.
+  picked=$(git show -U0 --format= CHERRY_PICK_HEAD 2>/dev/null | git patch-id $pid | cut -d' ' -f1)
+  made=$(git show -U0 --format= HEAD 2>/dev/null | git patch-id $pid | cut -d' ' -f1)
+  orig=$(cat "$gitdir/rebase-merge/orig-head" "$gitdir/rebase-apply/orig-head" 2>/dev/null | head -n 1)
+  # A pick that stopped (conflict, edit) has REBASE_HEAD; its result was not a plain copy, so it is recorded.
+  if ! git rev-parse -q --verify REBASE_HEAD >/dev/null 2>&1 && [ "$picked" = "$made" ] && { [ -n "$picked" ] || git diff --quiet HEAD^ HEAD 2>/dev/null; } \
+    && [ -n "$orig" ] && git merge-base --is-ancestor "$src" "$orig" 2>/dev/null \
+    && ! cat "$violations" "$common"/worktrees/*/claude-review-violations "$gitdir/claude-review-violations" 2>/dev/null \
+      | grep -q "^$src"; then
+    exit 0
+  fi
+fi
+
+sha=$(git rev-parse HEAD)
+branch=$(git symbolic-ref -q --short HEAD) \
+  || branch=$(sed "s,^refs/heads/,," "$gitdir/rebase-merge/head-name" "$gitdir/rebase-apply/head-name" 2>/dev/null | head -n 1)
+[ -n "$branch" ] || branch=detached
+echo "$sha $branch" >> "$violations"
+echo "Commit review gate (lentes-admin): commit $sha ($branch) was created without review (pre-commit skipped). git push is blocked until it is reviewed; see CLAUDE.md." >&2
+exit 0

@@ -23,6 +23,52 @@ Admin panel (internal SPA, no SSR) for a contact-lens store. Angular 22, zoneles
 - **Texts (`core/i18n.ts`, `src/i18n/es-MX.json`)**: all static UI text lives in the JSON and is read through i18next, the same library as `lentes-web`. In templates use the pipe `{{ 'key' | t: { value } }}` (import `TPipe`); in TypeScript use `t('key')`.
 - **`core/`** holds pure helpers with specs: `money.ts` (money is integer cents; UI captures pesos, convert here, never floats), `problem.ts` (RFC 9457 `problem+json` errors to messages), `order-flow.ts` (allowed order status transitions), `stock.ts`, `slug.ts`, etc.
 
+## Commit Review Gate
+
+Every commit first goes through two reviews of the staged diff:
+1. Run `/code-review high`.
+2. Run the `security-audit` skill as a focused review of that diff, not the full audit workflow.
+
+Fix the real findings, re-stage, and report both results.
+
+After both reviews, record the reviewed tree, run from the repo or worktree:
+
+`git write-tree > "$(git rev-parse --absolute-git-dir)/claude-review-ok"`
+
+Four hooks enforce the gate. The three git hooks act only when `CLAUDECODE=1`: commits and pushes from your own terminal are not affected. Every command run inside a Claude Code session inherits that variable, including `! git commit` typed into the prompt, so those go through the gate.
+- **`.claude/hooks/pre-commit`** (git hook) hashes exactly what is being committed, including `-a`, pathspecs and `--only`.
+  - It refuses the commit unless that hash matches the marker, so any change after the review blocks it again.
+  - Concluding a conflicted merge or cherry-pick with `git commit` also goes through it.
+- **`.claude/hooks/post-commit`** (git hook) consumes the marker after a reviewed commit.
+  - git runs it even with `--no-verify`. A commit that skipped pre-commit is recorded, with its branch, in `claude-review-violations` in the common git dir (`.git/`), so removing a worktree does not erase the record.
+  - The one exemption is a plain rebase replaying a commit of the branch's own history as is (same patch-id, and the source is not itself recorded). A `git cherry-pick` is recorded, because its source may never have gone through pre-commit.
+- **`.claude/hooks/pre-push`** (git hook) refuses any push from this repository while a violation is recorded, from any worktree. It does not try to tell whether the push sends that commit, because a rebase or `git am` can carry its content under a new sha.
+  - To clear one: run both reviews on that commit (`git show <sha>`), fix the findings in a new commit, and remove that commit's line from the file. The file is shared by every worktree, so leave other lines alone.
+- **`.claude/hooks/review-gate.sh`** (PreToolUse Bash hook, registered in `.claude/settings.json`) keeps the git hooks installed and executable in the shared `.git/hooks`, which covers every worktree.
+  - An installed hook is replaced only by a higher `gate-version`, so bump it when you edit a hook.
+  - It refuses `push --no-verify`, which would skip pre-push, at any time and in any repository, including `lentes-api`: push without it. It accepts `--no-verify` only with commit, merge, rebase, am, cherry-pick, revert or pull, so a git alias cannot carry it.
+  - While a violation is recorded, it refuses every push, in any repository, because pre-push acts only when `CLAUDECODE=1`. It recognizes push, `subtree push`, `send-pack` and `http-push`, not a push hidden behind a git alias.
+  - It refuses defining a git alias or shell function that holds `--no-verify`.
+  - It refuses commits while `core.hooksPath` is set anywhere, because git would ignore `.git/hooks`.
+  - It refuses setting `core.hooksPath`, git config includes, `GIT_CONFIG_*` overrides, `GIT_CONFIG_GLOBAL` / `GIT_CONFIG_SYSTEM` / `HOME` / `XDG_CONFIG_HOME` around a commit or push, clearing or unexporting `CLAUDECODE`, and `commit-tree` / `update-ref` / `fast-import` / `replay` / `send-pack` / `http-push`, including inside aliases.
+  - The `--no-verify` check reads every simple command that runs git anywhere in the text, including inside `sh -c`, `$(...)` and heredocs fed to a shell. It leaves out commit message values and a heredoc given to `git ... -F` in the same command. Quoted text passed to other commands, such as a `gh pr` body, is not checked, except `$(...)` or backticks inside double quotes, which the shell runs. The other checks look only at simple commands that run git, with commit messages and heredoc bodies removed. Message values that hold `$(...)` or backticks are kept. Write commit messages that mention these words with `git commit -F - <<'EOF'`.
+
+Limits:
+- A clean merge, pull, `git am` or `git rebase --apply` runs no gate hook, and neither does a conflict resolved during them. Review what it brings in before running it.
+- `git stash` writes commits without hooks, so pointing a branch at one (`git branch x 'stash@{0}^2'`) is not recorded. Do not build branches from stash commits.
+- A clean rebase replays reviewed commits and records nothing. With `--rebase-merges`, each recreated merge is recorded.
+- A `reword` during an interactive rebase is stopped by pre-commit, because the replayed tree carries no marker. Its content is unchanged and was already reviewed, so write the marker, then run `git rebase --continue`.
+- A rebase that squashes or fixes up commits creates new combinations and is recorded. Review the result and clear the entry before pushing.
+- A revert, including a range revert, writes new content and is recorded. Review it and clear the entry before pushing.
+- An interactive rebase that drops or reorders commits replays each one as is, so nothing is recorded, although the result is a combination nobody reviewed. Review it before pushing.
+- The gate keeps a cooperative agent honest. It cannot stop deliberate evasion, such as editing these hooks.
+
+Never write the marker without running both reviews.
+
+## Browser Support
+
+The target is **Baseline Widely Available**. This matches Angular's default and the default of the Modern Web Guidance plugin (`modern-web-guidance@claude-plugins-official`, enabled in `.claude/settings.json`). Prefer native platform features from its guides over legacy patterns or new dependencies. Features that are not yet Widely Available need the fallback the guide recommends.
+
 ## Code Style and Angular Rules
 
 You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.

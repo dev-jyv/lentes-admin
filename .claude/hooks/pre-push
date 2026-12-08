@@ -1,0 +1,35 @@
+#!/bin/sh
+# lentes-admin commit review gate (git pre-push). gate-version: 6
+# Installed into the repository's common .git/hooks by .claude/hooks/review-gate.sh; edit this copy, not the installed one.
+# Applies only to pushes run by Claude Code (CLAUDECODE=1). Refuses any push while post-commit has recorded an
+# unreviewed commit in this repository (any worktree), however the push command is spelled. It does not try to tell
+# whether the push sends that commit: a rebase --apply, git am or a cherry-pick can carry its content under a new sha.
+[ "${CLAUDECODE:-}" = 1 ] || exit 0
+gate="Commit review gate (lentes-admin)"
+
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+if [ ! -d "$common" ]; then # git < 2.31 has no --path-format
+  c=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$c" ] && common=$(cd "$c" 2>/dev/null && pwd -P) || common=""
+fi
+if [ ! -d "$common" ]; then
+  echo "$gate: cannot find the repository's git dir to check for unreviewed commits; push refused." >&2
+  exit 1
+fi
+gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null) || gitdir=$common
+# The common file, plus per-worktree files (written by gate v1, or when post-commit could not resolve the common dir).
+found=""
+for v in "$common/claude-review-violations" "$common"/worktrees/*/claude-review-violations "$gitdir/claude-review-violations"; do
+  [ -e "$v" ] || continue
+  if ! lines=$(cat "$v" 2>/dev/null); then
+    echo "$gate: cannot read $v; push refused." >&2
+    exit 1
+  fi
+  found="$found$lines
+"
+done
+found=$(printf '%s' "$found" | grep . | sort -u)
+[ -n "$found" ] || exit 0
+echo "$gate: push refused; these commits skipped the review:" >&2
+printf '%s\n' "$found" | sed 's/^/  /' >&2
+echo "Run /code-review high and a focused security-audit on each one you are clearing (git show <sha>), fix what they find in a new commit, then remove only those commits' lines from $common/claude-review-violations (or .git/worktrees/*/claude-review-violations). The file is shared by every worktree: leave other sessions' lines alone. Then retry." >&2
+exit 1
