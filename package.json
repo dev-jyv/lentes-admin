@@ -10,7 +10,10 @@
     "test": "ng test",
     "api:sync": "cp ../lentes-api/api/openapi.yaml openapi/openapi.yaml && orval",
     "api:gen": "orval",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --project=chromium --output=test-results/chromium",
+    "test:e2e:firefox": "playwright test --project=firefox --output=test-results/firefox",
+    "test:e2e:webkit": "playwright test --project=webkit --output=test-results/webkit",
+    "test:e2e:mobile": "playwright test --project=mobile-safari --output=test-results/mobile-safari"
   },
   "private": true,
   "packageManager": "pnpm@11.1.3",

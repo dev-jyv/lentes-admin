@@ -160,3 +160,12 @@ export async function mockPrescriptions(page: Page, options: { patch?: (id: stri
   });
   return mock;
 }
+
+/**
+ * Tab como lo usa una persona con teclado. En WebKit, Tab solo pasa por campos de formulario (como Safari sin la
+ * preferencia "Resaltar cada elemento" de macOS): salta enlaces y botones. Option+Tab recorre todo, como Tab en Chrome y Firefox.
+ */
+export async function pressTab(page: Page): Promise<void> {
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
+  await page.keyboard.press(webkit ? 'Alt+Tab' : 'Tab');
+}

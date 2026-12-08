@@ -18,6 +18,36 @@ export function focusAfterRender(injector: Injector, target: () => ElementRef<HT
 /** El H1 de la vista: respaldo cuando el control que abrió un panel ya no existe. */
 export const pageHeading = () => document.querySelector<HTMLElement>('main h1');
 
+// Safari (WebKit) no enfoca un botón, enlace o interruptor al pulsarlo con el ratón: el foco va al ancestro
+// enfocable más cercano (<main tabindex="-1">) o a <body>. Se recuerda el último control pulsado para saber quién
+// abrió un panel o una ventana.
+// Solo controles: no contenedores con tabindex="-1" (<main>, el H1 de focusAfterRender) ni controles deshabilitados.
+const CONTROL = 'button, a[href], input, select, textarea, [role="switch"], [tabindex]:not([tabindex="-1"])';
+let lastPressed: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const control = e.target instanceof Element ? e.target.closest<HTMLElement>(CONTROL) : null;
+      lastPressed = control?.matches(':disabled') ? null : control;
+    },
+    { capture: true },
+  );
+  // Quien sigue con el teclado ya no usa el último control pulsado con el ratón.
+  document.addEventListener('keydown', () => (lastPressed = null), { capture: true });
+}
+
+/**
+ * El control que la persona acaba de usar: el enfocado o, si el foco quedó en un ancestro suyo (Safari, ver arriba),
+ * el último pulsado.
+ */
+export function activeControl(): HTMLElement | null {
+  const el = document.activeElement;
+  const pressed = lastPressed?.isConnected ? lastPressed : null;
+  if (pressed && (!el || (el !== pressed && el.contains(pressed)))) return pressed;
+  return el instanceof HTMLElement && el !== document.body ? el : pressed;
+}
+
 /**
  * Devuelve el foco al control que abrió un panel o bloque en línea al cerrarlo (WCAG 2.4.3). Sin esto, cerrar
  * deja el foco en <body> y quien usa teclado o lector de pantalla vuelve al principio de la página.
@@ -29,8 +59,7 @@ export class ReturnFocus {
   constructor(private readonly injector: Injector) {}
 
   remember(): void {
-    const el = document.activeElement;
-    this.opener = el instanceof HTMLElement && el !== document.body ? el : null;
+    this.opener = activeControl();
   }
 
   /** Tras el render, al control que abrió; si ya no está en la página (o no se guardó), al respaldo. */

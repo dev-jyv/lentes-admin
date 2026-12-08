@@ -1,5 +1,6 @@
 import { afterRenderEffect, Component, ElementRef, inject, Service, signal, viewChild } from '@angular/core';
 import { TPipe } from '../core/i18n';
+import { activeControl } from './focus';
 
 export interface ConfirmOptions {
   title: string;
@@ -55,19 +56,40 @@ export class ConfirmDialog {
 export class ConfirmDialogHost {
   protected readonly confirm = inject(ConfirmDialog);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private opener: HTMLElement | null = null;
 
   constructor() {
     // Después de pintar el contenido, para que showModal() encuentre el botón con autofocus.
     afterRenderEffect(() => {
       const el = this.dialog().nativeElement;
       const open = this.confirm.request() !== null;
-      if (open && !el.open) el.showModal();
-      else if (!open && el.open) el.close();
+      if (open && !el.open) {
+        this.opener = activeControl();
+        el.showModal();
+      } else if (!open && el.open) {
+        el.close();
+        this.returnFocus();
+      }
     });
+  }
+
+  /**
+   * Al cerrar, `<dialog>` devuelve el foco al elemento enfocado antes de abrir. En Safari pulsar un botón no lo
+   * enfoca, así que no hay a quién devolverlo y el foco se pierde: se devuelve al control que abrió la ventana.
+   */
+  private returnFocus() {
+    const opener = this.opener;
+    this.opener = null;
+    if (!opener?.isConnected) return;
+    const active = document.activeElement;
+    // Perdido: en <body>, en un ancestro del control (<main>) o todavía dentro de la ventana ya cerrada.
+    const lost = !active || (active !== opener && active.contains(opener)) || this.dialog().nativeElement.contains(active);
+    if (lost) opener.focus();
   }
 
   /** Escape o cierre del navegador: cuenta como cancelar. */
   protected dismissed() {
     if (this.confirm.request()) this.confirm.settle(false);
+    this.returnFocus();
   }
 }

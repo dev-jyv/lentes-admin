@@ -4,7 +4,7 @@
 
 import { test, expect } from '../fixtures';
 import { mockOrders, P, folio } from '../pedidos-mock';
-import { mockPrescriptions, RX, settle } from '../support/a11y';
+import { mockPrescriptions, pressTab, RX, settle } from '../support/a11y';
 
 test.use({ video: 'off', trace: 'off' });
 
@@ -14,7 +14,7 @@ test.describe('Accesibilidad: teclado y mensajes', () => {
     await mockPrescriptions(page);
     await page.goto('/');
     await settle(page, 'Resumen');
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     const skip = page.getByRole('link', { name: 'Saltar al contenido' });
     await expect(skip).toBeFocused();
     await expect(skip).toBeVisible();
@@ -84,13 +84,13 @@ test.describe('Accesibilidad: teclado y mensajes', () => {
     await expect(carrier).toBeFocused();
     await expect(carrier).toHaveAttribute('required', '');
     await page.keyboard.type('DHL');
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(page.getByRole('textbox', { name: 'Número de guía' })).toBeFocused();
     await page.keyboard.type('E2E-A11Y-GUIA');
     // El botón se habilita en el siguiente ciclo de detección de cambios: sin esperar, Tab lo salta y cae en Cancelar.
     const confirm = page.getByRole('region', { name: 'Cambiar estado' }).getByRole('button', { name: 'Marcar enviado' });
     await expect(confirm).toBeEnabled();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(confirm).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('status').filter({ hasText: 'Estado actualizado: Enviado.' })).toBeAttached();
@@ -98,18 +98,23 @@ test.describe('Accesibilidad: teclado y mensajes', () => {
   });
 
   test('5.5 Reordenar con teclado deja el foco en el elemento movido', async ({ page }) => {
-    // El PUT de orden se responde con la lista real reordenada, sin guardar nada.
+    // El PUT de orden se responde con la lista real reordenada, sin guardar nada. La lista se toma de la respuesta
+    // que ya cargó la página: en WebKit el cuerpo de un route.fetch() hecho dentro del handler llega descartado
+    // ("Response has been disposed").
+    let items: { id: string }[] = [];
+    const list = page.waitForResponse(
+      (res) => res.request().method() === 'GET' && /\/v1\/admin\/lens-packages$/.test(new URL(res.url()).pathname) && res.ok(),
+    );
     let puts = 0;
     await page.route(/\/v1\/admin\/lens-packages\/order$/, async (route) => {
       if (route.request().method() !== 'PUT') return route.continue();
       puts++;
       const ids = (route.request().postDataJSON() as { package_ids: string[] }).package_ids;
-      const list = await route.fetch({ url: route.request().url().replace(/\/order$/, ''), method: 'GET', postData: undefined });
-      const { items } = (await list.json()) as { items: { id: string }[] };
       await route.fulfill({ status: 200, json: { items: ids.map((id) => items.find((i) => i.id === id)) } });
     });
     await page.goto('/micas');
     await settle(page, 'Micas');
+    items = ((await (await list).json()) as { items: { id: string }[] }).items;
     const down = page.getByRole('button', { name: /^Bajar / }).first();
     const name = (await down.getAttribute('aria-label'))!.replace(/^Bajar /, '');
     await down.focus();
