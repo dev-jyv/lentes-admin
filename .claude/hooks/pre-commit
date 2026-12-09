@@ -1,0 +1,30 @@
+#!/bin/sh
+# lentes-admin commit review gate (git pre-commit). gate-version: 1
+# Installed into the repository's common .git/hooks by .claude/hooks/review-gate.sh; edit this copy, not the installed one.
+# Applies only to commits run by Claude Code (CLAUDECODE=1); commits made by people are not affected.
+#
+# `git write-tree` here hashes exactly what is about to be committed: with `-a`, `-i`, `--only` or a pathspec, git
+# points GIT_INDEX_FILE at the temporary index it built. The commit goes through only if that tree matches the one
+# recorded after /code-review high and the security-audit review of the staged diff.
+[ "${CLAUDECODE:-}" = 1 ] || exit 0
+
+marker="$(git rev-parse --absolute-git-dir)/claude-review-ok"
+if ! tree=$(git write-tree 2>/dev/null); then
+  echo "Commit review gate: could not hash the tree being committed (git write-tree failed); refusing the commit." >&2
+  exit 1
+fi
+
+if [ -f "$marker" ] && [ "$(cat "$marker")" = "$tree" ]; then
+  exit 0
+fi
+
+cat >&2 <<EOF
+Commit review gate (lentes-admin): the tree being committed ($tree) has not been reviewed.
+1. Stage exactly what you will commit (no -a, pathspecs or --only, unless that content was reviewed).
+2. Run the code-review skill at high effort on the staged diff (/code-review high) and fix the real findings.
+3. Run the security-audit skill as a focused review of the same staged diff and fix the real findings.
+4. Re-stage the fixes, then record the reviewed tree:
+     git write-tree > "$marker"
+5. Retry the commit and report both reviews' results to the user.
+EOF
+exit 1
