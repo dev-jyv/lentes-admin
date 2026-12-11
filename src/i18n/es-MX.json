@@ -1,7 +1,7 @@
 {
   "brand": {
-    "name": "Pupila",
-    "wordmark": "pupila"
+    "name": "Blinka",
+    "wordmark": "blinka"
   },
   "meta": {
     "title": "{{brand}} · Admin",
@@ -123,7 +123,7 @@
     "skipToContent": "Saltar al contenido",
     "closeMenu": "Cerrar menú",
     "openMenu": "Abrir menú",
-    "homeLabel": "Pupila admin, inicio",
+    "homeLabel": "{{brand}} admin, inicio",
     "adminTag": "admin",
     "navLabel": "Principal",
     "mobileNavLabel": "Principal, móvil",
