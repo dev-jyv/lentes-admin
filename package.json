@@ -13,7 +13,8 @@
     "test:e2e": "playwright test --project=chromium --output=test-results/chromium",
     "test:e2e:firefox": "playwright test --project=firefox --output=test-results/firefox",
     "test:e2e:webkit": "playwright test --project=webkit --output=test-results/webkit",
-    "test:e2e:mobile": "playwright test --project=mobile-safari --output=test-results/mobile-safari"
+    "test:e2e:mobile": "playwright test --project=mobile-safari --output=test-results/mobile-safari",
+    "test:e2e:smoke": "playwright test tests/smoke --project=chromium --output=test-results/smoke"
   },
   "private": true,
   "packageManager": "pnpm@11.1.3",
