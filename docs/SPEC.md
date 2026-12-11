@@ -28,7 +28,7 @@ Cada pieza tiene una sola responsabilidad; la lógica de negocio vive solo en el
 | Base de datos | PostgreSQL de Supabase | Catálogo, inventario, pedidos, recetas |
 | Autenticación | Supabase Auth (JWT con JWKS) | Registro, login, Google, recuperación de contraseña |
 | Archivos | Cloudflare R2 (API S3) | Fotos de producto y archivos de recetas |
-| Pagos | Mercado Pago (SDK oficial github.com/mercadopago/sdk-go) | Cobro con tarjeta, OXXO, SPEI; webhooks |
+| Pagos | Mercado Pago (SDK oficial github.com/mercadopago/sdk-go) | Cobro con tarjeta, saldo y crédito de Mercado Pago (sin OXXO ni SPEI por ahora; ver docs/CHECKOUT.md de lentes-api); webhooks |
 | Correos | Resend + React Email | Confirmación, envío, "se te acaban tus lentes" |
 | Errores | Sentry (Go y Next.js) | Excepciones y trazas |
 | Analítica | PostHog | Embudo de compra, eventos, grabaciones de sesión |
@@ -47,7 +47,7 @@ El cliente entra a tutienda.com; Cloudflare filtra el tráfico, sirve el fronten
 | R2 | Bucket público para fotos (img.tutienda.com) y bucket privado para recetas | Sin costo de salida; el navegador sube directo con URL prefirmada |
 | API en Go (Railway) | Catálogo, carrito, checkout, pedidos, recetas, webhooks, recordatorios | Binario pequeño, poca RAM, despliegue con Dockerfile |
 | Supabase | PostgreSQL + Auth | Un solo servicio gratuito para datos y login |
-| Mercado Pago | Cobro y notificación de pagos | Métodos de pago locales en México |
+| Mercado Pago | Cobro y notificación de pagos | Pasarela local en México; medios de pago en la fila «Pagos» de arriba |
 | Resend | Correos transaccionales | 3,000 correos gratis al mes |
 | Sentry y PostHog | Errores y analítica en web y API | Planes gratuitos amplios |
 
