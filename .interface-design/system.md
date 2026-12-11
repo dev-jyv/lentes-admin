@@ -1,4 +1,4 @@
-# Sistema visual del admin (Pupila)
+# Sistema visual del admin (Blinka)
 
 Homologado con lentes-web (`../lentes-web/docs/BRAND.md`, `app/globals.css`). Los tokens viven en `src/styles.css`; las piezas compartidas, en `@layer components` del mismo archivo. Usar esas clases antes de escribir utilidades sueltas.
 

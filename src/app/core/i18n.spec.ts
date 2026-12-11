@@ -3,7 +3,7 @@ import { t, TPipe } from './i18n';
 
 describe('i18n', () => {
   it('resuelve claves e interpola la marca por defecto', () => {
-    expect(t('meta.title')).toBe('Pupila · Admin');
+    expect(t('meta.title')).toBe('Blinka · Admin');
   });
 
   it('no escapa valores: Angular ya lo hace al pintar', () => {
