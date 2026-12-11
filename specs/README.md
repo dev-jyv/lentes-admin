@@ -20,6 +20,23 @@ correr dos worktrees a la vez) necesita estar en `CORS_ALLOWED_ORIGINS` de la AP
 Credenciales (`APP_USER`, `APP_PASSWORD`) en `.env` (ver `.env.example`). Las pruebas corren una a la vez
 (`workers: 1`) porque comparten la base.
 
+## Humo tras un deploy
+
+`tests/smoke/` comprueba que el admin desplegado responde y que cada pantalla principal carga con su H1, el título
+`… · Blinka Admin` y sin errores de la API ni de la página. Es de solo lectura: aborta cualquier llamada a `/v1/` que
+no sea GET, HEAD, OPTIONS o de sesión (`/v1/auth/*`), así que se puede correr contra producción.
+
+```bash
+BASE_URL=https://lentes-admin.lentes-web.workers.dev API_URL=https://lentes-api-production.up.railway.app \
+  pnpm test:e2e:smoke --reporter=line
+```
+
+- `sin-sesion.spec.ts`: `index.html`, el fallback de la SPA en una ruta profunda, `/login` y el redirect del guard.
+  No necesita credenciales.
+- `pantallas.spec.ts`: Resumen, Pedidos, Recetas, Productos, Inventario, Reportes, Marcas, Catálogos, Micas y Home,
+  con la sesión de `tests/fixtures.ts` (`APP_USER`, `APP_PASSWORD`). Anula la limpieza automática de productos `E2E-`
+  para no escribir nada.
+
 ## Navegadores
 
 | Proyecto | Dispositivo | Qué corre |
