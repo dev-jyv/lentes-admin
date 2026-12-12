@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import path from 'node:path';
 
 // Variables de prueba en .env (ver .env.example); no sobrescriben las del entorno.
 try {
@@ -26,6 +27,11 @@ const MOBILE_SMOKE = [
   'pedidos/cambios-de-estado/pagado-preparando.spec.ts',
 ];
 
+// Humo tras un deploy: proyecto propio, fuera de la suite completa de cada navegador. Rutas absolutas: un glob
+// relativo (`smoke/**`) coincidiría con cualquier carpeta `smoke` de la ruta, p. ej. un worktree `.worktrees/smoke`.
+const SMOKE_DIR = path.join(__dirname, 'tests', 'smoke');
+const SMOKE = path.join(SMOKE_DIR, '**');
+
 export default defineConfig({
   testDir: 'tests',
   // Todas las pruebas comparten la misma base de datos local: una a la vez.
@@ -46,17 +52,19 @@ export default defineConfig({
   // La sesión de administrador la pone cada test con el fixture de tests/fixtures.ts (login por la API).
   // No se usa storageState: lentes-api rota la cookie de refresh y una copia guardada caduca al primer uso.
   // chromium es el navegador de referencia (`--project=chromium`). firefox y webkit corren la suite completa;
-  // mobile-safari (iPhone 13, WebKit) solo un humo de la vista móvil (barra de pestañas inferior). Sin
-  // `--project` se corren los cuatro, uno tras otro, contra la misma base. Ver specs/README.md.
+  // mobile-safari (iPhone 13, WebKit) solo un humo de la vista móvil (barra de pestañas inferior); smoke, el humo
+  // de solo lectura tras un deploy. Sin `--project` se corren todos, uno tras otro, contra la misma base. Ver specs/README.md.
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: SMOKE },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: SMOKE },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: SMOKE },
     {
       name: 'mobile-safari',
       use: { ...devices['iPhone 13'] },
       testMatch: MOBILE_SMOKE,
     },
+    // Humo tras un deploy, de solo lectura (`pnpm test:e2e:smoke`, tests/smoke/run.mjs).
+    { name: 'smoke', use: { ...devices['Desktop Chrome'] }, testMatch: path.join(SMOKE_DIR, '**', '*.spec.ts') },
   ],
   // Configuración e2e: environment.e2e.ts apunta a lentes-api local (http://localhost:8080). En el puerto de
   // BASE_URL; si ya hay un servidor ahí (otro worktree o una corrida anterior), se reutiliza.

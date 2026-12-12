@@ -20,6 +20,33 @@ correr dos worktrees a la vez) necesita estar en `CORS_ALLOWED_ORIGINS` de la AP
 Credenciales (`APP_USER`, `APP_PASSWORD`) en `.env` (ver `.env.example`). Las pruebas corren una a la vez
 (`workers: 1`) porque comparten la base.
 
+## Humo tras un deploy
+
+`tests/smoke/` comprueba que el admin desplegado responde y que cada pantalla principal carga con su H1, el título
+`… · Blinka Admin` y sin errores de la API ni de la página. Es de solo lectura: en todo el contexto del navegador aborta
+cualquier llamada a `/v1/` que no sea GET, HEAD, OPTIONS o login, refresh y logout, así que se puede correr contra
+producción.
+
+```bash
+BASE_URL=https://lentes-admin.lentes-web.workers.dev API_URL=https://lentes-api-production.up.railway.app \
+  pnpm test:e2e:smoke
+```
+
+`pnpm test:e2e:smoke` (`tests/smoke/run.mjs`) corre el proyecto `smoke` (Desktop Chrome) con el reporter `line` y
+borra `test-results/smoke` antes y después, también si se interrumpe: un fallo contra producción deja ahí un
+`error-context.md` con el contenido de la página. Por eso no acepta `--output`, `--reporter`, `--project`,
+`--config`, `--ui`, `--ui-host`, `--ui-port` ni `--debug`. Las pantallas con sesión tampoco graban trace, video ni
+capturas. Los proyectos de la suite completa no corren `tests/smoke/`.
+
+Cuenta como error cualquier respuesta >= 400 o petición fallida (API, chunks, fuentes, imágenes), una excepción o
+un `console.error` (`tests/smoke/errores.ts`).
+
+- `sin-sesion.spec.ts`: `index.html`, el fallback de la SPA en una ruta profunda, `/login` y el redirect del guard.
+  No necesita credenciales.
+- `pantallas.spec.ts`: Resumen, Pedidos, Recetas, Productos, Inventario, Reportes, Marcas, Catálogos, Micas y Home,
+  con la sesión de `tests/fixtures.ts` (`APP_USER`, `APP_PASSWORD`). Anula la limpieza automática de productos `E2E-`
+  para no escribir nada.
+
 ## Navegadores
 
 | Proyecto | Dispositivo | Qué corre |
@@ -28,6 +55,7 @@ Credenciales (`APP_USER`, `APP_PASSWORD`) en `.env` (ver `.env.example`). Las pr
 | `firefox` | Desktop Firefox | Suite completa. |
 | `webkit` | Desktop Safari | Suite completa. |
 | `mobile-safari` | iPhone 13 (WebKit) | Humo de la vista móvil: lista y alta de productos, edición, pedidos en filas tocables y su detalle (`MOBILE_SMOKE` en `playwright.config.ts`). La tabla de pedidos es de escritorio. |
+| `smoke` | Desktop Chrome | Solo `tests/smoke/`, el humo de solo lectura tras un deploy (`pnpm test:e2e:smoke`, ver arriba). |
 
 > **Firefox en macOS 27:** el Firefox de Playwright 1.65 (rev. 1572, Nightly 159) no arranca en esta Mac
 > ("Could not find profile folder", también tras `playwright install --force firefox`). Es del entorno, no de la
