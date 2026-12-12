@@ -1,5 +1,6 @@
 // Humo sin sesión: lo que se sirve antes del login. Solo lectura; seguro contra producción.
 import { test, expect } from '@playwright/test';
+import { watchPageErrors } from './errores';
 
 test.describe('Humo · sin sesión', () => {
   test('index.html trae el <title> de la marca antes de que arranque Angular', async ({ request }) => {
@@ -17,12 +18,8 @@ test.describe('Humo · sin sesión', () => {
   });
 
   test('/login carga con la marca Blinka y sin errores', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    // Las del ErrorHandler de Angular van a console.error. Sin sesión, el 401 del refresh es esperado (recurso fallido).
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`);
-    });
+    // Sin sesión, el 401 del refresh es lo esperado; cualquier otro error (también un 500 del refresh) no.
+    const errors = watchPageErrors(page, (r) => r.status() === 401 && new URL(r.url()).pathname === '/v1/auth/refresh');
 
     await page.goto('/login');
     await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible();
