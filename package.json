@@ -8,6 +8,7 @@
     "deploy": "ng build && pnpm dlx wrangler@4.152.0 deploy",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:gate": "node --test .claude/hooks/review-gate.test.mjs",
     "api:sync": "cp ../lentes-api/api/openapi.yaml openapi/openapi.yaml && orval",
     "api:gen": "orval",
     "test:e2e": "playwright test --project=chromium --output=test-results/chromium",

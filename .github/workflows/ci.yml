@@ -25,4 +25,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod
       - run: pnpm test
+      # El hook que revisa cada comando de Claude Code (.claude/hooks/review-gate.sh).
+      - run: pnpm test:gate
       - run: pnpm build
