@@ -12,6 +12,7 @@ Admin panel (internal SPA, no SSR) for a contact-lens store. Angular 22, zoneles
 - `pnpm build` / `pnpm test` (Vitest via `ng test`)
 - `pnpm run deploy` — `ng build` + `wrangler deploy` to the `lentes-admin` Worker (static assets, `wrangler.jsonc`); production values in `environment.ts`. Not `pnpm deploy` (a pnpm builtin). Merging to `main` deploys automatically (`.github/workflows/deploy.yml`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`); run it by hand only to redeploy
 - Single test: `pnpm test --include src/app/core/money.spec.ts`
+- `pnpm test:gate` — tests of the commit review gate's command check; run it after editing `.claude/hooks/review-gate.sh`, and add a case to `review-gate.cases.json` for every bypass or false refusal you fix
 - `pnpm api:gen` — regenerate API clients with orval; `pnpm api:sync` — first copies `../lentes-api/api/openapi.yaml` into `openapi/openapi.yaml`
 
 ## Architecture
