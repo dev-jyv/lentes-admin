@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DefaultService } from '../../api/generated/default/default.service';
 import type { AdminHomeBanner } from '../../api/generated/model';
@@ -147,5 +147,90 @@ describe('Home (banners de toda la tienda)', () => {
     const { el } = await setup(cards);
     const section = el.querySelector('[aria-labelledby="g-menu_card"]') as HTMLElement;
     expect(section.textContent?.match(/se muestra/g)?.length).toBe(4);
+  });
+
+  describe('destacados', () => {
+    const product = (id: string) => ({ id, name: `Producto ${id}`, brand: { id: 'b', name: 'Marca', slug: 'marca' }, active: true, from_price_cents: 100 });
+    const pick = (el: HTMLElement, value: string) => {
+      const select = el.querySelector<HTMLSelectElement>('#fcat')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    const section = (el: HTMLElement) => el.querySelector<HTMLElement>('[aria-labelledby="ftitle"]')!;
+    const saveOf = (el: HTMLElement) => [...section(el).querySelectorAll('button')].find((b) => b.textContent === 'Guardar destacados')!;
+
+    it('descarta la respuesta tardía de una carga anterior, también al volver a la misma categoría', async () => {
+      const loads: Subject<{ items: unknown[] }>[] = [];
+      const adminListHomeFeatured = () => {
+        const load = new Subject<{ items: unknown[] }>();
+        loads.push(load);
+        return load;
+      };
+      const answer = async (i: number, id: string) => {
+        loads[i].next({ items: [product(id)] });
+        loads[i].complete();
+        await settle();
+      };
+      const { el, settle } = await setup([], { adminListHomeFeatured });
+      expect(saveOf(el).disabled).toBe(true);
+      pick(el, 'contact_lens');
+      pick(el, 'frame');
+      await answer(2, 'actual');
+      expect(saveOf(el).disabled).toBe(false);
+      await answer(0, 'vieja');
+      await answer(1, 'otra');
+      expect(section(el).querySelector('ol')!.textContent).toContain('Producto actual');
+      expect(section(el).querySelectorAll('ol > li').length).toBe(1);
+    });
+
+    it('si la lista no carga no se puede guardar; al cambiar a otra que sí carga se quita el error', async () => {
+      const adminListHomeFeatured = ({ category }: { category: string }) =>
+        category === 'frame' ? throwError(() => new HttpErrorResponse({ status: 500 })) : of({ items: [product('l')] });
+      const { el, settle } = await setup([], { adminListHomeFeatured });
+      expect(section(el).querySelector('[role=alert]')?.textContent).toContain('No se pudieron cargar los destacados.');
+      expect(saveOf(el).disabled).toBe(true);
+      pick(el, 'contact_lens');
+      await settle();
+      expect(section(el).querySelector('[role=alert]')).toBeNull();
+      expect(saveOf(el).disabled).toBe(false);
+    });
+
+    it('no ofrece soluciones: la API no admite destacados de esa categoría', async () => {
+      const { el } = await setup();
+      expect([...el.querySelectorAll<HTMLOptionElement>('#fcat option')].map((o) => o.value).sort()).toEqual(['contact_lens', 'frame']);
+    });
+
+    it('los resultados son los de la última búsqueda aunque la anterior responda después', async () => {
+      const searches: Subject<{ items: unknown[] }>[] = [];
+      const listProducts = () => {
+        const s = new Subject<{ items: unknown[] }>();
+        searches.push(s);
+        return s;
+      };
+      const { el, settle } = await setup([], { listProducts });
+      const form = section(el).querySelector('form')!;
+      form.dispatchEvent(new Event('submit'));
+      form.dispatchEvent(new Event('submit'));
+      for (const [i, id] of [[1, 'nueva'], [0, 'vieja']] as const) {
+        searches[i].next({ items: [product(id)] });
+        searches[i].complete();
+        await settle();
+      }
+      expect(section(el).textContent).toContain('Producto nueva');
+      expect(section(el).textContent).not.toContain('Producto vieja');
+    });
+
+    it('mientras guarda no se puede cambiar la lista ni la categoría', async () => {
+      const saving = new Subject<{ items: unknown[] }>();
+      const { el, settle } = await setup([], { adminListHomeFeatured: () => of({ items: [product('a')] }), adminSetHomeFeatured: () => saving });
+      const removeOf = () => [...section(el).querySelectorAll('button')].find((b) => b.textContent === 'Quitar')!;
+      saveOf(el).click();
+      await settle();
+      expect([removeOf().disabled, el.querySelector<HTMLSelectElement>('#fcat')!.disabled]).toEqual([true, true]);
+      saving.next({ items: [product('a')] });
+      saving.complete();
+      await settle();
+      expect(removeOf().disabled).toBe(false);
+    });
   });
 });
