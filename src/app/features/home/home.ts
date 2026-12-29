@@ -14,7 +14,7 @@ import { move } from '../../core/images';
 import { problemMessage } from '../../core/problem';
 import { t, TPipe } from '../../core/i18n';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { keepMoveFocus, ReturnFocus } from '../../shared/focus';
+import { focusAfterRender, keepMoveFocus, ReturnFocus } from '../../shared/focus';
 import { BannerTable } from './banner-table';
 import { MosaicGrid, type MosaicCell } from './mosaic-grid';
 
@@ -91,26 +91,35 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
       <p class="mb-4 text-sm text-muted-foreground">{{ 'homeAdmin.featuredHint' | t: { max: maxFeatured } }}</p>
       <div class="mb-4 max-w-xs">
         <label for="fcat" class="field-label">{{ 'productos.category' | t }}</label>
-        <select id="fcat" class="field w-full" (change)="pickCategory($event)">
-          @for (o of categories; track o.value) { <option [value]="o.value" [selected]="o.value === category()">{{ o.label }}</option> }
+        <select id="fcat" class="field w-full" [disabled]="busy()" (change)="pickCategory($event)">
+          @for (o of featuredCategories; track o.value) { <option [value]="o.value" [selected]="o.value === category()">{{ o.label }}</option> }
         </select>
       </div>
-      <ol class="panel mb-4 divide-y divide-border text-sm">
-        @for (p of featured(); track p.id; let i = $index) {
-          <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-            <span class="flex flex-wrap items-center gap-2"><span class="grid size-6 place-items-center rounded-full bg-secondary text-xs font-semibold tabular-nums">{{ i + 1 }}</span> <span class="font-medium">{{ p.name }}</span> <span class="text-muted-foreground">{{ p.brand.name }}</span>
-              @if (hidden(p)) { <span class="pill bg-destructive/10 text-destructive">{{ 'homeAdmin.notShown' | t }}</span> }
-            </span>
-            <span class="flex items-center gap-2">
-              <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveUp' | t: { name: p.name }" [disabled]="i === 0" (click)="shiftFeatured(i, -1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
-              <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveDown' | t: { name: p.name }" [disabled]="i === featured().length - 1" (click)="shiftFeatured(i, 1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-              <button type="button" class="link" (click)="removeFeatured(p.id)">{{ 'homeAdmin.removeFeatured' | t }}</button>
-            </span>
-          </li>
-        } @empty {
-          <li class="px-4 py-6 text-center text-muted-foreground">{{ 'homeAdmin.noFeatured' | t }}</li>
-        }
-      </ol>
+      @if (featuredLoadError()) {
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+          <p role="alert" class="alert-error">{{ featuredLoadError() }}</p>
+          <button type="button" class="btn btn-secondary" (click)="retryFeatured()">{{ 'homeAdmin.retryFeatured' | t }}</button>
+        </div>
+      } @else if (!featuredReady()) {
+        <p role="status" class="mb-4 text-sm text-muted-foreground">{{ 'homeAdmin.loadingFeatured' | t }}</p>
+      } @else {
+        <ol class="panel mb-4 divide-y divide-border text-sm">
+          @for (p of featured(); track p.id; let i = $index) {
+            <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <span class="flex flex-wrap items-center gap-2"><span class="grid size-6 place-items-center rounded-full bg-secondary text-xs font-semibold tabular-nums">{{ i + 1 }}</span> <span class="font-medium">{{ p.name }}</span> <span class="text-muted-foreground">{{ p.brand.name }}</span>
+                @if (hidden(p)) { <span class="pill bg-destructive/10 text-destructive">{{ 'homeAdmin.notShown' | t }}</span> }
+              </span>
+              <span class="flex items-center gap-2">
+                <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveUp' | t: { name: p.name }" [disabled]="i === 0 || busy()" (click)="shiftFeatured(i, -1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+                <button type="button" class="btn btn-secondary btn-icon" [attr.aria-label]="'micas.moveDown' | t: { name: p.name }" [disabled]="i === featured().length - 1 || busy()" (click)="shiftFeatured(i, 1)"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+                <button type="button" class="link" [disabled]="busy()" (click)="removeFeatured(p.id)">{{ 'homeAdmin.removeFeatured' | t }}</button>
+              </span>
+            </li>
+          } @empty {
+            <li class="px-4 py-6 text-center text-muted-foreground">{{ 'homeAdmin.noFeatured' | t }}</li>
+          }
+        </ol>
+      }
       <form class="mb-3 flex items-end gap-2" novalidate (submit)="search($event)">
         <div class="grow">
           <label for="fq" class="field-label">{{ 'homeAdmin.searchProduct' | t }}</label>
@@ -123,11 +132,11 @@ type FeaturedItem = Pick<Product, 'id' | 'name' | 'brand'> & { active?: boolean;
         @for (p of results(); track p.id) {
           <li class="flex items-center justify-between gap-3 py-2">
             <span><span class="text-muted-foreground">{{ p.brand.name }}</span> {{ p.name }}</span>
-            <button type="button" class="link" [disabled]="isFeatured(p.id) || featured().length >= maxFeatured" (click)="addFeatured(p)">{{ 'homeAdmin.add' | t }}</button>
+            <button type="button" class="link" [disabled]="busy() || !featuredReady() || isFeatured(p.id) || featured().length >= maxFeatured" (click)="addFeatured(p)">{{ 'homeAdmin.add' | t }}</button>
           </li>
         }
       </ul>
-      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="saveFeatured()">{{ 'homeAdmin.saveFeatured' | t }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy() || !featuredReady()" (click)="saveFeatured()">{{ 'homeAdmin.saveFeatured' | t }}</button>
       @if (featuredOk()) { <p role="status" class="alert-ok mt-3">{{ featuredOk() }}</p> }
     </section>
   `,
@@ -194,10 +203,20 @@ export default class HomeContent implements OnInit {
   protected readonly mosaicName = (b: AdminHomeBanner) =>
     b.slot === REORDER_SLOT ? `${this.slotLabel(b.slot)} · ${b.title}` : this.slotLabel(b.slot);
 
+  /** El home solo tiene destacados de armazones y lentes de contacto: la API rechaza las soluciones. */
+  protected readonly featuredCategories = this.categories.filter((c) => c.value !== ProductCategory.solution);
   protected readonly category = signal<ProductCategory>(ProductCategory.frame);
   protected readonly featured = signal<FeaturedItem[]>([]);
+  /** La lista de la categoría elegida ya cargó. Sin esto, guardar mientras carga (o si falló) borraría los destacados. */
+  protected readonly featuredReady = signal(false);
+  /** Número de la última carga de destacados: una respuesta de una carga anterior (otra categoría) se descarta. */
+  private featuredRequest = 0;
   protected readonly results = signal<Product[]>([]);
   protected readonly query = signal('');
+  /** Número de la última búsqueda: la respuesta de una anterior no reemplaza los resultados. */
+  private searchRequest = 0;
+  protected readonly featuredLoadError = signal<string | null>(null);
+  /** Error al buscar o al guardar; el de carga va aparte porque explica por qué no se puede guardar. */
   protected readonly featuredError = signal<string | null>(null);
   protected readonly featuredOk = signal<string | null>(null);
   protected hidden = (p: FeaturedItem) => p.active === false || p.from_price_cents == null;
@@ -307,16 +326,31 @@ export default class HomeContent implements OnInit {
   }
 
   private async loadFeatured() {
+    const request = ++this.featuredRequest;
+    this.featuredReady.set(false);
+    this.featured.set([]);
+    this.featuredLoadError.set(null);
+    this.featuredError.set(null);
     try {
       const res = await firstValueFrom(this.api.adminListHomeFeatured({ category: this.category() }));
+      if (request !== this.featuredRequest) return;
       this.featured.set(res.items as AdminProduct[]);
+      this.featuredReady.set(true);
     } catch (e) {
-      this.featuredError.set(problemMessage(e, t('homeAdmin.featuredLoadFailed')));
+      if (request !== this.featuredRequest) return;
+      this.featuredLoadError.set(problemMessage(e, t('homeAdmin.featuredLoadFailed')));
     }
+  }
+
+  /** El botón desaparece al reintentar: el foco pasa a la categoría. */
+  protected retryFeatured() {
+    focusAfterRender(this.injector, () => document.getElementById('fcat'));
+    return this.loadFeatured();
   }
 
   protected pickCategory(event: Event) {
     this.category.set((event.target as HTMLSelectElement).value as ProductCategory);
+    this.searchRequest++;
     this.results.set([]);
     this.featuredOk.set(null);
     return this.loadFeatured();
@@ -324,11 +358,14 @@ export default class HomeContent implements OnInit {
 
   protected async search(event: Event) {
     event.preventDefault();
+    const request = ++this.searchRequest;
     this.featuredError.set(null);
     try {
       const res = await firstValueFrom(this.api.listProducts({ category: this.category(), q: this.query().trim(), limit: 20 }));
+      if (request !== this.searchRequest) return;
       this.results.set(res.items);
     } catch (e) {
+      if (request !== this.searchRequest) return;
       this.featuredError.set(problemMessage(e, t('homeAdmin.searchFailed')));
     }
   }
@@ -351,7 +388,7 @@ export default class HomeContent implements OnInit {
   }
 
   protected async saveFeatured() {
-    if (this.busy()) return;
+    if (this.busy() || !this.featuredReady()) return;
     this.busy.set(true);
     this.featuredError.set(null);
     this.featuredOk.set(null);

@@ -4,7 +4,7 @@
 
 > **Entorno:** contra el admin local (`BASE_URL=http://localhost:4310`) y `lentes-api` local (`API_URL=http://localhost:8080`, Postgres local). Sin esas variables las pruebas irían a producción: prohibido.
 >
-> **Datos:** todo lo que se crea lleva el prefijo **`E2E-CRUD-`** (nombre, título, SKU o etiqueta) y `e2e-crud-` / `e2e_crud_` en slug o código. `crud.brand()`, `crud.product()`, `crud.variant()`, `crud.lensPackage()`, `crud.treatment()`, `crud.banner()` y `crud.catalogValue()` crean por la API lo que la prueba necesita (paquetes, tratamientos y banners **inactivos** por defecto, para no asomarse en la tienda). Al terminar cada prueba, `crud.sweep()` elimina (borrado lógico) todo lo que lleve el prefijo —también lo creado por la UI— en orden: productos, banners, paquetes, tratamientos, valores de catálogo y marcas. Al terminar el worker corre otra vez como red de seguridad. No se tocan datos ajenos: solo se desactivan marcas y valores propios.
+> **Datos:** todo lo que se crea lleva el prefijo **`E2E-CRUD-`** (nombre, título, SKU o etiqueta) y `e2e-crud-` / `e2e_crud_` en slug o código. `crud.brand()`, `crud.product()`, `crud.variant()`, `crud.lensPackage()`, `crud.treatment()`, `crud.banner()` y `crud.catalogValue()` crean por la API lo que la prueba necesita (paquetes, tratamientos y banners **inactivos** por defecto, para no asomarse en la tienda). Al terminar cada prueba, `crud.sweep()` elimina (borrado lógico) todo lo que lleve el prefijo —también lo creado por la UI— en orden: productos, banners, paquetes, tratamientos, valores de catálogo y marcas. Al terminar el worker corre otra vez como red de seguridad. No se tocan datos ajenos: solo se desactivan marcas y valores propios. Excepción: los destacados del home (sección 8) se vacían y se restauran en cada prueba; si la corrida se mata a la mitad, la lista local queda vacía.
 >
 > **Sesión lenta:** la app no pinta nada hasta restaurar la sesión (`POST /v1/auth/refresh`), y el fixture reintenta los 503 (límite de Supabase) con espera creciente. Con varias suites contra la misma cuenta la primera carga puede tardar más de un minuto, así que `open()`/`reload()` esperan el H1 hasta 90 s y el fixture `crud` sube el tiempo de la prueba a 180 s.
 >
@@ -151,3 +151,30 @@ Vacío → etiqueta obligatoria; código "9forma" → mensaje de formato; color 
 
 ### 5.7 El catálogo se conserva en `?catalogo=` — `catalogo-en-la-url.spec.ts`
 Sin parámetro abre "Forma"; elegir "Color" pone `?catalogo=frame_color`; recargar lo conserva; "Editar" → "Cancelar", "Nuevo valor" → "← Catálogos" vuelven a `?catalogo=frame_color` con "Color" elegido.
+
+## 6. Imágenes del producto — `tests/crud-imagenes/` (galería simulada)
+La API local no tiene almacenamiento (R2). `tests/support/imagenes-mock.ts` simula con estado la galería, la URL prefirmada y la subida; el producto sí es real (`E2E-CRUD-`).
+
+### 6.1 Subir — `subir-imagenes.spec.ts`
+Galería vacía → subir una: pide la URL con producto, tipo y tamaño; el PUT al almacenamiento va sin token; queda como "Principal". Subir dos a la vez las agrega al final, en orden.
+
+### 6.2 Validaciones — `validaciones-imagen.spec.ts`
+GIF y archivo de más de 5 MB → un mensaje por archivo, sin llamar a la API; la válida del mismo lote sí sube. Exactamente 5 MB se acepta.
+
+### 6.3 Reordenar — `reordenar-imagenes.spec.ts`
+"Mover antes/después" manda el orden completo, cambia la principal y persiste al recargar; los extremos están deshabilitados.
+
+### 6.4 Eliminar — `eliminar-imagen.spec.ts`
+"No" conserva y devuelve el foco; "Sí, eliminar" la quita, lo anuncia y lleva el foco al H1. Eliminar la única deja el estado vacío.
+
+### 6.5 Errores — `errores-imagenes.spec.ts`
+409 al registrar, 403 del almacenamiento (no se registra), 500 al ordenar, sin red al eliminar y 404 al cargar: se avisa y la galería no cambia.
+
+## 7. Orden de paquetes, tratamientos y valores de catálogo — `tests/crud-orden/reordenar.spec.ts`
+Por cada lista, con dos elementos propios al final: "Bajar" y "Subir" mandan la lista completa (los ajenos quedan igual) y el orden persiste al recargar y en la API. Con 500: "No se pudo cambiar el orden." y el orden no cambia.
+
+## 8. Destacados del home — `tests/crud-destacados/destacados.spec.ts`
+La lista es única por categoría: cada prueba guarda la que había, parte de una vacía y la restaura al terminar.
+Buscar, agregar y guardar; reordenar y quitar (solo se aplican al guardar); vaciar; tope de 8 (también 409 en la API); un destacado inactivo sale como "no se muestra"; si guardar falla se conserva lo capturado.
+
+Al cambiar de categoría, el error de carga anterior desaparece y una respuesta tardía de la categoría previa no reemplaza la lista; "Guardar destacados" está deshabilitado mientras la lista no haya cargado, para no borrar los que hay; si la carga falla, "Reintentar" la repite. El fixture se niega a correr si `BASE_URL` o `API_URL` no son locales: vaciaría los destacados de la tienda real.

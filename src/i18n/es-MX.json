@@ -649,6 +649,8 @@
     "saveFailed": "No se pudo guardar el banner.",
     "deleteFailed": "No se pudo eliminar el banner.",
     "featuredLoadFailed": "No se pudieron cargar los destacados.",
+    "loadingFeatured": "Cargando destacados…",
+    "retryFeatured": "Reintentar",
     "searchFailed": "No se pudo buscar. Escribe al menos 2 caracteres.",
     "featuredSaved": "Destacados guardados. La tienda los muestra en menos de un minuto.",
     "featuredSaveFailed": "No se pudieron guardar los destacados.",
